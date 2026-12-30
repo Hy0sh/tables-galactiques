@@ -14,7 +14,11 @@ Tests : `pnpm test` et `cargo test` dans `src-tauri`.
 ## Construire
 
 - **Mac** : `pnpm tauri build --bundles app`, l'application sort dans `src-tauri/target/release/bundle/macos`.
-- **Windows** : GitHub Actions, workflow « Windows installer », puis télécharger l'artefact `tables-galactiques-windows`.
+- **Windows** : GitHub Actions construit l'installateur sur chaque PR (artefact `tables-galactiques-Windows`).
+
+## Publier une version
+
+Changer `version` dans `package.json`, `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json`, puis pousser un tag `v…` du même numéro. GitHub publie l'installateur Windows et l'application Mac dans les Releases.
 
 ## Sauvegarde
 
