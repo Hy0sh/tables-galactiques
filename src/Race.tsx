@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, MIX, nextQuestion, RACE_MS, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, turboFor,
+  asText, expected, MIX, RACE_MS, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, turboFor,
   type Galaxy, type Question, type Result,
 } from './game'
 import { sound, startMusic } from './sound'
@@ -16,6 +16,7 @@ type Effect = { id: number; kind: 'hit' | 'gold' | 'shield' | 'super'; x: number
 type Props = {
   galaxy: Galaxy
   table: number
+  questions: Question[]
   ship: number
   awake: boolean
   onTurbo: (turbo: number) => void
@@ -34,10 +35,10 @@ function Dots({ a, b, hole }: Question) {
   )
 }
 
-export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: Props) {
+export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(RACE_MS)
-  const [question, setQuestion] = useState<Question>(() => nextQuestion(galaxy, table, awake))
+  const [question, setQuestion] = useState(questions[0])
   const [rock, setRock] = useState({ id: 0, lane: 1, golden: false })
   const [typed, setTyped] = useState('')
   const [hint, setHint] = useState(false)
@@ -47,8 +48,10 @@ export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: 
   const [charge, setCharge] = useState(0)
   const [score, setScore] = useState(0)
   const [missed, setMissed] = useState<Question[]>([])
+  const [solved, setSolved] = useState<Question[]>([])
   const [effects, setEffects] = useState<Effect[]>([])
   const asked = useRef(0)
+  const drawn = useRef(1)
   const effectId = useRef(0)
   const retries = useRef<{ question: Question; due: number }[]>([])
   const scene = useRef<HTMLDivElement>(null)
@@ -105,8 +108,8 @@ export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: 
   }, [question, started, hintAfter])
 
   useEffect(() => {
-    if (left === 0) onFinish({ correct, score, missed })
-  }, [left, correct, score, missed, onFinish])
+    if (left === 0) onFinish({ correct, score, missed, solved })
+  }, [left, correct, score, missed, solved, onFinish])
 
   function addEffect(effect: Omit<Effect, 'id'>) {
     const id = ++effectId.current
@@ -128,10 +131,16 @@ export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: 
     return Math.min(94, ((target.left + target.width / 2 - box.left) / box.width) * 100)
   }
 
+  function draw() {
+    const next = questions[drawn.current++ % questions.length]
+    // A retry may have come in between: never ask for the same result twice in a row.
+    return solve(next) === solve(question) ? questions[drawn.current++ % questions.length] : next
+  }
+
   function advance() {
     asked.current += 1
     const due = retries.current.findIndex((r) => r.due <= asked.current)
-    const next = due >= 0 ? retries.current.splice(due, 1)[0].question : nextQuestion(galaxy, table, awake, question)
+    const next = due >= 0 ? retries.current.splice(due, 1)[0].question : draw()
     setQuestion(next)
     setRock({ id: rock.id + 1, lane: (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3, golden: rollGold(next) })
     setTyped('')
@@ -153,6 +162,7 @@ export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: 
       sound.boom(rock.golden)
       addEffect({ kind: rock.golden ? 'gold' : 'hit', x: rockX(), y: LANES[rock.lane], from: nose, text: `+${points}` })
       shake(rock.golden ? 0.9 : 0.5)
+      setSolved([...solved, question])
       setCorrect(correct + 1)
       setStreak(streak + 1)
       setCharge(Math.min(SUPER_CHARGE, charge + 1))
