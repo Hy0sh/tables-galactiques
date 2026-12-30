@@ -6,6 +6,7 @@ export const setMuted = (value: boolean) => { muted = value }
 function tone(freq: number, delay: number, length: number, type: OscillatorType, volume = 0.12) {
   if (muted) return
   ctx ??= new AudioContext()
+  if (ctx.state === 'suspended') void ctx.resume()
   const osc = ctx.createOscillator()
   const gain = ctx.createGain()
   const start = ctx.currentTime + delay

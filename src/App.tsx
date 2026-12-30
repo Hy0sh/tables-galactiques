@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SHIPS } from './art'
 import { GalaxyMap } from './GalaxyMap'
-import { starsFor, type Galaxy, type Result } from './game'
+import { learn, starsFor, type Galaxy, type Question, type Result } from './game'
 import { Profiles } from './Profiles'
 import { Race } from './Race'
 import { Results } from './Results'
-import { allStars, firstAsleep, loadProfiles, newProfile, saveProfiles, type Profile } from './save'
+import { allStars, firstAsleep, newProfile, raceQuestions, saveProfiles, type Profile } from './save'
 import { setMuted, sound } from './sound'
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,8 +31,10 @@ function Sky({ speed }: { speed: number }) {
   return <div className="sky" ref={ref} />
 }
 
-export function App() {
-  const [profiles, setProfiles] = useState(loadProfiles)
+export function App({ saved }: { saved: Profile[] }) {
+  const [profiles, setProfiles] = useState(saved)
+  const [problem, setProblem] = useState(false)
+  const [questions, setQuestions] = useState<Question[]>([])
   const [playerId, setPlayerId] = useState<string>()
   const [screen, setScreen] = useState<'map' | 'race' | 'results'>('map')
   const [table, setTable] = useState(2)
@@ -42,7 +44,9 @@ export function App() {
   const player = profiles.find((p) => p.id === playerId)
   const galaxy = player?.galaxy ?? 'mult'
 
-  useEffect(() => saveProfiles(profiles), [profiles])
+  useEffect(() => {
+    saveProfiles(profiles).then(() => setProblem(false), () => setProblem(true))
+  }, [profiles])
 
   const update = useCallback((next: Profile) => {
     setProfiles((all) => all.map((p) => (p.id === next.id ? next : p)))
@@ -60,11 +64,21 @@ export function App() {
     enter(profile)
   }
 
+  async function launch() {
+    if (!player) return
+    setQuestions(await raceQuestions(player, table))
+    setScreen('race')
+  }
+
   const finish = useCallback((result: Result) => {
     if (!player) return
     const old = player.records[galaxy][table] ?? { stars: 0, score: 0 }
     const record = { stars: Math.max(old.stars, starsFor(result.correct, galaxy)), score: Math.max(old.score, result.score) }
-    const next = { ...player, records: { ...player.records, [galaxy]: { ...player.records[galaxy], [table]: record } } }
+    const next = {
+      ...player,
+      records: { ...player.records, [galaxy]: { ...player.records[galaxy], [table]: record } },
+      mistakes: { ...player.mistakes, [galaxy]: learn(player.mistakes[galaxy], result) },
+    }
     const before = allStars(player)
     const after = allStars(next)
     update(next)
@@ -89,12 +103,12 @@ export function App() {
             onGalaxy={(next) => { update({ ...player, galaxy: next }); setTable(firstAsleep(player.records[next])) }}
             onShip={(ship) => update({ ...player, ship })}
             onLeave={() => setPlayerId(undefined)}
-            onLaunch={() => setScreen('race')}
+            onLaunch={launch}
           />
         )}
         {player && screen === 'race' && (
           <Race
-            {...{ galaxy, table }}
+            {...{ galaxy, table, questions }}
             ship={player.ship}
             awake={Boolean(player.records[galaxy][table]?.stars)}
             onTurbo={setTurbo}
@@ -103,8 +117,9 @@ export function App() {
           />
         )}
         {player && screen === 'results' && outcome && (
-          <Results {...outcome} galaxy={galaxy} table={table} onReplay={() => setScreen('race')} onMap={() => setScreen('map')} />
+          <Results {...outcome} galaxy={galaxy} table={table} onReplay={launch} onMap={() => setScreen('map')} />
         )}
+        {problem && <p className="problem" role="alert">La sauvegarde ne fonctionne pas : appelle un adulte avant de fermer le jeu.</p>}
         <button className="mute" onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>
           {quiet ? 'Remettre le son' : 'Couper le son'}
         </button>

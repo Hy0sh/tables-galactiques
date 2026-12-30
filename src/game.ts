@@ -1,8 +1,8 @@
-// Prototype rules: this file is meant to move to the Rust side of the Tauri app.
+// Rules of a race. Questions themselves are drawn in Rust: see src-tauri/src/game.rs.
 export type Galaxy = 'mult' | 'add'
 // With a hole, b is the number to find: 5 × ? = 40 or 5 + ? = 8.
 export type Question = { a: number; b: number; galaxy: Galaxy; hole?: boolean }
-export type Result = { correct: number; score: number; missed: Question[] }
+export type Result = { correct: number; score: number; missed: Question[]; solved: Question[] }
 
 export const MIX = 0
 export const TABLES = [2, 3, 4, 5, 6, 7, 8, 9, 10, MIX]
@@ -22,18 +22,22 @@ export const SUPER_CHARGE = 8
 export const SUPER_POINTS = 100
 export const turboFor = (streak: number) => (streak >= 6 ? 3 : streak >= 3 ? 2 : 1)
 
-const pick = <T,>(items: T[]) => items[Math.floor(Math.random() * items.length)]
-// 6 to 9 appear twice: those are the ones that need practice.
-const FACTORS = [2, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10]
-const ADDENDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-
 const isHard = (n: number) => n >= 6 && n <= 9
 // Gold rewards the numbers that need practice the most.
 export const rollGold = ({ b }: Question) => isHard(b) && Math.random() < 0.25
 
-export function nextQuestion(galaxy: Galaxy, table: number, holes: boolean, previous?: Question): Question {
-  const a = table === MIX ? pick(FACTORS) : table
-  const b = pick(galaxy === 'add' ? ADDENDS : FACTORS)
-  const next = { a, b, galaxy, hole: holes && Math.random() < 1 / 3 }
-  return previous && solve(next) === solve(previous) ? nextQuestion(galaxy, table, holes, previous) : next
+export type Mistakes = Record<string, number>
+const keyOf = ({ a, b }: Question) => `${a}-${b}`
+
+/** Missed pairs weigh more in the next races, until they are answered right again. */
+export function learn(mistakes: Mistakes, { missed, solved }: Result): Mistakes {
+  const next = { ...mistakes }
+  const failed = new Set(missed.map(keyOf))
+  for (const key of failed) next[key] = Math.min(3, (next[key] ?? 0) + 1)
+  for (const key of new Set(solved.map(keyOf))) {
+    if (failed.has(key) || !next[key]) continue
+    next[key] -= 1
+    if (!next[key]) delete next[key]
+  }
+  return next
 }

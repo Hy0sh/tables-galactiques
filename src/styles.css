@@ -87,6 +87,8 @@ svg { display: block; width: 100%; overflow: visible; }
 .profiles .galaxies { margin: 1.2cqw 0 0; font-size: 1.5cqw; }
 .profiles .galaxies button { font-size: 1.5cqw; font-weight: 600; }
 .profiles fieldset input { position: absolute; opacity: 0; }
+.problem { position: absolute; z-index: 3; left: 50%; bottom: 1cqw; translate: -50% 0; padding: .5cqw 1.2cqw; font-size: 1.4cqw; font-weight: 700; color: var(--ink); background: var(--sun); border-radius: 1cqw; }
+.fatal { padding: 2rem; font-size: 1.4rem; }
 .go:disabled { opacity: .5; cursor: default; }
 .mission { margin: 2cqw 0 1.4cqw; min-height: 14.5cqw; }
 .mission h2 { font-size: 3.2cqw; color: var(--sun); }
