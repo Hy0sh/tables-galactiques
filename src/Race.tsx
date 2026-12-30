@@ -1,0 +1,297 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Planet, Rock, Ship, Star, WORLDS } from './art'
+import {
+  asText, expected, MIX, nextQuestion, RACE_MS, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, turboFor,
+  type Galaxy, type Question, type Result,
+} from './game'
+import { sound, startMusic } from './sound'
+
+const RETRY_AFTER = 3
+// Vertical centre of each flight lane, in cqw.
+const LANES = [14.5, 21, 27.5]
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+type Effect = { id: number; kind: 'hit' | 'gold' | 'shield' | 'super'; x: number; y: number; from?: number; text?: string }
+
+type Props = {
+  galaxy: Galaxy
+  table: number
+  ship: number
+  awake: boolean
+  onTurbo: (turbo: number) => void
+  onFinish: (result: Result) => void
+  onQuit: () => void
+}
+
+const css = (vars: Record<string, string | number>) => vars as CSSProperties
+
+// One dot per unit, in packs of five, to count on when the sum does not come by itself.
+function Dots({ a, b, hole }: Question) {
+  return (
+    <span className={`dots${hole ? ' hollow' : ''}`} role="img" aria-label={`${a} points et ${b} points à compter`}>
+      {[a, b].map((n, side) => <span key={side}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>)}
+    </span>
+  )
+}
+
+export function Race({ galaxy, table, ship, awake, onTurbo, onFinish, onQuit }: Props) {
+  const [count, setCount] = useState(3)
+  const [left, setLeft] = useState(RACE_MS)
+  const [question, setQuestion] = useState<Question>(() => nextQuestion(galaxy, table, awake))
+  const [rock, setRock] = useState({ id: 0, lane: 1, golden: false })
+  const [typed, setTyped] = useState('')
+  const [hint, setHint] = useState(false)
+  const [fixing, setFixing] = useState(false)
+  const [correct, setCorrect] = useState(0)
+  const [streak, setStreak] = useState(0)
+  const [charge, setCharge] = useState(0)
+  const [score, setScore] = useState(0)
+  const [missed, setMissed] = useState<Question[]>([])
+  const [effects, setEffects] = useState<Effect[]>([])
+  const asked = useRef(0)
+  const effectId = useRef(0)
+  const retries = useRef<{ question: Question; due: number }[]>([])
+  const scene = useRef<HTMLDivElement>(null)
+  const rockRef = useRef<HTMLDivElement>(null)
+  const music = useRef<ReturnType<typeof startMusic>>(undefined)
+
+  const { goals, approach, hintAfter } = RULES[galaxy]
+  const turbo = turboFor(streak)
+  const started = count === 0
+  const sprint = started && left <= SPRINT_MS
+  const charged = charge >= SUPER_CHARGE
+  // The clock stops during a correction: a mistake never costs time.
+  const flying = started && !fixing
+  const progress = Math.min(correct / goals[2], 1)
+  const shipX = 4 + progress * 10
+  const nose = shipX + 18
+  const wokenNow = !awake && correct >= goals[0]
+
+  useEffect(() => onTurbo(turbo * (sprint ? 1.5 : 1)), [turbo, sprint, onTurbo])
+
+  useEffect(() => {
+    if (count === 0) return
+    sound.tick()
+    const id = setTimeout(() => setCount(count - 1), 700)
+    return () => clearTimeout(id)
+  }, [count])
+
+  useEffect(() => {
+    if (!started) return
+    music.current = startMusic()
+    return () => music.current?.stop()
+  }, [started])
+
+  useEffect(() => { if (sprint) music.current?.speedUp() }, [sprint])
+  useEffect(() => { if (wokenNow) sound.finish() }, [wokenNow])
+
+  useEffect(() => {
+    if (!flying) return
+    let last = performance.now()
+    const id = setInterval(() => {
+      const now = performance.now()
+      const spent = now - last
+      last = now
+      setLeft((ms) => Math.max(0, ms - spent))
+    }, 100)
+    return () => clearInterval(id)
+  }, [flying])
+
+  useEffect(() => {
+    setHint(false)
+    if (!started || !hintAfter) return
+    const id = setTimeout(() => setHint(true), hintAfter)
+    return () => clearTimeout(id)
+  }, [question, started, hintAfter])
+
+  useEffect(() => {
+    if (left === 0) onFinish({ correct, score, missed })
+  }, [left, correct, score, missed, onFinish])
+
+  function addEffect(effect: Omit<Effect, 'id'>) {
+    const id = ++effectId.current
+    setEffects((all) => [...all, { ...effect, id }])
+    setTimeout(() => setEffects((all) => all.filter((e) => e.id !== id)), 900)
+  }
+
+  function shake(strength: number) {
+    if (calm) return
+    const at = (x: number, y: number) => ({ transform: `translate(${x * strength}cqw, ${y * strength}cqw)` })
+    scene.current?.animate([at(0, 0), at(1, -0.6), at(-0.8, 0.7), at(0.4, -0.3), at(0, 0)], 220)
+  }
+
+  function rockX() {
+    const box = scene.current?.getBoundingClientRect()
+    const target = rockRef.current?.getBoundingClientRect()
+    if (!box || !target) return 60
+    // Aim inside the screen even when the asteroid has only just appeared.
+    return Math.min(94, ((target.left + target.width / 2 - box.left) / box.width) * 100)
+  }
+
+  function advance() {
+    asked.current += 1
+    const due = retries.current.findIndex((r) => r.due <= asked.current)
+    const next = due >= 0 ? retries.current.splice(due, 1)[0].question : nextQuestion(galaxy, table, awake, question)
+    setQuestion(next)
+    setRock({ id: rock.id + 1, lane: (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3, golden: rollGold(next) })
+    setTyped('')
+  }
+
+  useEffect(() => {
+    if (!fixing) return
+    const id = setTimeout(() => { setFixing(false); advance() }, 2200)
+    return () => clearTimeout(id)
+  }, [fixing])
+
+  function answer(value: string) {
+    const target = String(expected(question))
+    setTyped(value)
+    if (value.length < target.length) return
+    if (value === target) {
+      const points = 10 * turboFor(streak + 1) * (rock.golden ? 2 : 1) * (sprint ? 2 : 1)
+      sound.good(streak)
+      sound.boom(rock.golden)
+      addEffect({ kind: rock.golden ? 'gold' : 'hit', x: rockX(), y: LANES[rock.lane], from: nose, text: `+${points}` })
+      shake(rock.golden ? 0.9 : 0.5)
+      setCorrect(correct + 1)
+      setStreak(streak + 1)
+      setCharge(Math.min(SUPER_CHARGE, charge + 1))
+      setScore(score + points)
+      advance()
+      return
+    }
+    sound.wrong()
+    setStreak(0)
+    setFixing(true)
+    if (!missed.some((m) => m.a === question.a && m.b === question.b)) setMissed([...missed, question])
+    retries.current.push({ question, due: asked.current + RETRY_AFTER })
+  }
+
+  // Points only: stars must be earned by answering, and the question stays.
+  function fireSuper() {
+    setCharge(0)
+    setScore(score + SUPER_POINTS)
+    sound.super()
+    shake(1.4)
+    addEffect({ kind: 'super', x: nose, y: LANES[rock.lane], text: `Super tir +${SUPER_POINTS}` })
+  }
+
+  // Too slow: the shield takes it, nothing is lost and the same question comes back.
+  function bounce() {
+    sound.shield()
+    addEffect({ kind: 'shield', x: shipX + 10.5, y: LANES[rock.lane] })
+    setRock({ ...rock, id: rock.id + 1 })
+  }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onQuit()
+      if (e.code === 'Space') {
+        e.preventDefault()
+        if (flying && charged) fireSuper()
+        return
+      }
+      if (!flying) return
+      if (e.key === 'Backspace') return setTyped(typed.slice(0, -1))
+      // Physical key, not character: AZERTY digits need Shift on the top row.
+      const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
+      if (digit && !e.repeat) answer(typed + digit)
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  })
+
+  const seconds = Math.ceil(left / 1000)
+  const answerBox = <strong className="answer">{fixing ? expected(question) : typed}</strong>
+
+  return (
+    <div className={`race${fixing ? ' paused' : ''}`}>
+      <header>
+        <div className={`fuel${sprint ? ' low' : ''}`}>
+          <div className="tank"><i style={{ width: `${(left / RACE_MS) * 100}%` }} /></div>
+          <b>{seconds} s</b>
+        </div>
+        <div className="course" role="img" aria-label={`${correct} bonnes réponses`}>
+          <i style={{ width: `${progress * 100}%` }} />
+          {goals.map((goal) => (
+            <span key={goal} style={{ left: `${(goal / goals[2]) * 100}%` }}><Star on={correct >= goal} /></span>
+          ))}
+          <span className="marker" style={{ left: `${progress * 100}%` }}><Ship kind={ship} /></span>
+        </div>
+        <b className="score" key={score}>{score}</b>
+      </header>
+
+      <div className="scene" ref={scene}>
+        <div className="target" style={{ transform: `scale(${0.45 + progress * 0.75})` }}>
+          <div className={wokenNow ? 'waking' : ''}><Planet table={table} awake={awake || wokenNow} /></div>
+        </div>
+        {wokenNow && <b className="woke">{table === MIX ? 'Réveillé !' : 'Réveillée !'}</b>}
+
+        {(turbo > 1 || sprint) && (
+          <div className="rush" aria-hidden="true">
+            {[9, 13, 17.5, 23, 26, 31].map((y, i) => (
+              <i key={y} style={css({ top: `${y}cqw`, '--time': `${0.9 / turbo + i * 0.07}s`, '--wait': `${-i * 0.23}s` })} />
+            ))}
+          </div>
+        )}
+
+        {started && (
+          <div
+            key={rock.id}
+            ref={rockRef}
+            className={`rock${rock.golden ? ' golden' : ''}`}
+            style={css({ top: `${LANES[rock.lane]}cqw`, '--end': `${nose + 3}cqw`, '--approach': `${approach}s` })}
+            onAnimationEnd={(e) => { if (e.animationName === 'approach') bounce() }}
+          >
+            <Rock golden={rock.golden} />
+          </div>
+        )}
+
+        <div className="flyer" style={{ left: `${shipX}cqw`, top: `${LANES[rock.lane]}cqw` }}>
+          <Ship kind={ship} turbo={started ? turbo : 0.5} />
+          {turbo > 1 && <b key={turbo} className="boost">Turbo ×{turbo}</b>}
+        </div>
+
+        {effects.map((e) => (
+          <div key={e.id} className={`fx ${e.kind}`} style={{ left: `${e.x}cqw`, top: `${e.y}cqw` }}>
+            {e.from !== undefined && <i className="laser" style={{ width: `${Math.max(0, e.x - e.from)}cqw` }} />}
+            <i className="blast" />
+            {(e.kind === 'hit' || e.kind === 'gold') &&
+              Array.from({ length: 8 }, (_, i) => <i key={i} className="shard" style={css({ '--turn': `${i * 45 + 12}deg` })} />)}
+            {e.text && <b>{e.text}</b>}
+          </div>
+        ))}
+      </div>
+
+      {sprint && <b className="sprint">Sprint final, points doublés !</b>}
+
+      <div className={`console${fixing ? ' fixing' : ''}`}>
+        {!started ? (
+          <p className="sum ready">{WORLDS[table].name} dans <strong>{count}</strong></p>
+        ) : (
+          <p className="sum">
+            {question.hole
+              ? <>{question.a} {galaxy === 'add' ? '+' : '×'} {answerBox} = {solve(question)}</>
+              : <>{asText(question)} = {answerBox}</>}
+          </p>
+        )}
+        {hintAfter && started && (hint || fixing) && <Dots {...question} />}
+        <p className="note" aria-live="polite">
+          {fixing
+            ? `Presque ! Retiens bien : ${asText(question)} = ${solve(question)}`
+            : !started ? 'Prépare tes doigts sur les chiffres'
+            : rock.golden ? 'Astéroïde doré : points doublés !'
+            : hint ? (question.hole ? 'Compte les points vides' : 'Tu peux compter les points')
+            : question.hole ? 'Trouve le nombre caché pour tirer'
+            : 'Tape la réponse pour tirer'}
+        </p>
+      </div>
+
+      <div className={`super-tank${charged ? ' ready' : ''}`} role="img" aria-label={`Super tir chargé à ${charge} sur ${SUPER_CHARGE}`}>
+        <div>{Array.from({ length: SUPER_CHARGE }, (_, i) => <i key={i} className={i < charge ? 'on' : ''} />)}</div>
+        <b>{charged ? 'Appuie sur Espace !' : 'Super tir'}</b>
+      </div>
+      <button className="quit" onClick={onQuit}>Quitter la course</button>
+    </div>
+  )
+}

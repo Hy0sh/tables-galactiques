@@ -1,0 +1,114 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { SHIPS } from './art'
+import { GalaxyMap } from './GalaxyMap'
+import { starsFor, type Galaxy, type Result } from './game'
+import { Profiles } from './Profiles'
+import { Race } from './Race'
+import { Results } from './Results'
+import { allStars, firstAsleep, loadProfiles, newProfile, saveProfiles, type Profile } from './save'
+import { setMuted, sound } from './sound'
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function Sky({ speed }: { speed: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const target = useRef(speed)
+  useEffect(() => { target.current = speed }, [speed])
+  useEffect(() => {
+    if (calm) return
+    let id = 0, x = 0, current = 0, last = performance.now()
+    const frame = (now: number) => {
+      const dt = Math.min(now - last, 100) / 1000
+      last = now
+      current += (target.current - current) * Math.min(1, dt * 3)
+      x += current * dt
+      ref.current?.style.setProperty('--x', String(-x))
+      id = requestAnimationFrame(frame)
+    }
+    id = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(id)
+  }, [])
+  return <div className="sky" ref={ref} />
+}
+
+export function App() {
+  const [profiles, setProfiles] = useState(loadProfiles)
+  const [playerId, setPlayerId] = useState<string>()
+  const [screen, setScreen] = useState<'map' | 'race' | 'results'>('map')
+  const [table, setTable] = useState(2)
+  const [outcome, setOutcome] = useState<{ result: Result; best: boolean; wasAwake: boolean; unlocked?: string }>()
+  const [turbo, setTurbo] = useState(1)
+  const [quiet, setQuiet] = useState(false)
+  const player = profiles.find((p) => p.id === playerId)
+  const galaxy = player?.galaxy ?? 'mult'
+
+  useEffect(() => saveProfiles(profiles), [profiles])
+
+  const update = useCallback((next: Profile) => {
+    setProfiles((all) => all.map((p) => (p.id === next.id ? next : p)))
+  }, [])
+
+  function enter(profile: Profile) {
+    setPlayerId(profile.id)
+    setTable(firstAsleep(profile.records[profile.galaxy]))
+    setScreen('map')
+  }
+
+  function create(name: string, avatar: number, start: Galaxy) {
+    const profile = newProfile(name, avatar, start)
+    setProfiles([...profiles, profile])
+    enter(profile)
+  }
+
+  const finish = useCallback((result: Result) => {
+    if (!player) return
+    const old = player.records[galaxy][table] ?? { stars: 0, score: 0 }
+    const record = { stars: Math.max(old.stars, starsFor(result.correct, galaxy)), score: Math.max(old.score, result.score) }
+    const next = { ...player, records: { ...player.records, [galaxy]: { ...player.records[galaxy], [table]: record } } }
+    const before = allStars(player)
+    const after = allStars(next)
+    update(next)
+    setOutcome({
+      result,
+      best: result.score > old.score,
+      wasAwake: old.stars > 0,
+      unlocked: SHIPS.find((s) => s.stars > before && s.stars <= after)?.name,
+    })
+    setScreen('results')
+    sound.finish()
+  }, [player, galaxy, table, update])
+
+  return (
+    <div className={`app ${galaxy}`}>
+      <Sky speed={player && screen === 'race' ? 140 * turbo ** 1.6 : 0} />
+      <main className="stage">
+        {!player && <Profiles profiles={profiles} onPick={(id) => enter(profiles.find((p) => p.id === id)!)} onCreate={create} />}
+        {player && screen === 'map' && (
+          <GalaxyMap
+            {...{ player, galaxy, table, setTable }}
+            onGalaxy={(next) => { update({ ...player, galaxy: next }); setTable(firstAsleep(player.records[next])) }}
+            onShip={(ship) => update({ ...player, ship })}
+            onLeave={() => setPlayerId(undefined)}
+            onLaunch={() => setScreen('race')}
+          />
+        )}
+        {player && screen === 'race' && (
+          <Race
+            {...{ galaxy, table }}
+            ship={player.ship}
+            awake={Boolean(player.records[galaxy][table]?.stars)}
+            onTurbo={setTurbo}
+            onFinish={finish}
+            onQuit={() => setScreen('map')}
+          />
+        )}
+        {player && screen === 'results' && outcome && (
+          <Results {...outcome} galaxy={galaxy} table={table} onReplay={() => setScreen('race')} onMap={() => setScreen('map')} />
+        )}
+        <button className="mute" onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>
+          {quiet ? 'Remettre le son' : 'Couper le son'}
+        </button>
+      </main>
+    </div>
+  )
+}
