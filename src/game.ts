@@ -35,22 +35,25 @@ export const METHODS: Record<Galaxy, { id: Method; name: string }[]> = {
   add: [{ id: 'double', name: 'Doubles' }, { id: 'ten', name: 'Boîte de dix' }, { id: 'jump', name: 'Plus 10, moins 1' }, { id: 'line', name: 'Avancer sur la ligne' }],
 }
 
-// Easiest first: 7 × 9 is worked out from 9, not from 7.
-const TRICKS: [factor: number, id: Method, trick: (n: number) => string][] = [
-  [10, 'split', (n) => `${n} dizaine${n > 1 ? 's' : ''}`],
-  [2, 'double', (n) => `${n} + ${n}`],
-  [9, 'split', (n) => `10 × ${n} − ${n}`],
-  [5, 'double', (n) => `la moitié de 10 × ${n}`],
-  [4, 'double', (n) => `le double de 2 × ${n}`],
-  [3, 'split', (n) => `2 × ${n} + ${n}`],
-  [6, 'split', (n) => `5 × ${n} + ${n}`],
-  [8, 'double', (n) => `le double de 4 × ${n}`],
-  [6, 'double', (n) => `le double de 3 × ${n}`],
-  [7, 'split', (n) => `5 × ${n} + 2 × ${n}`],
-  [8, 'split', (n) => `10 × ${n} − 2 × ${n}`],
-]
+/** Rows of dots; the last ones may be taken away, as in 10 × 7 − 7. */
+export type Block = { rows: number; columns: number; gone: number }
+export type Way = { id: Method; text: string; blocks?: Block[] }
+const block = (rows: number, columns: number, gone = 0): Block => ({ rows, columns, gone })
 
-export type Way = { id: Method; text: string }
+// Easiest first: 7 × 9 is worked out from 9, not from 7. The blocks draw what the text says.
+const TRICKS: [factor: number, id: Method, trick: (n: number) => string, draw: (n: number) => Block[]][] = [
+  [10, 'split', (n) => `${n} dizaine${n > 1 ? 's' : ''}`, (n) => [block(n, 10)]],
+  [2, 'double', (n) => `${n} + ${n}`, (n) => [block(1, n), block(1, n)]],
+  [9, 'split', (n) => `10 × ${n} − ${n}`, (n) => [block(10, n, 1)]],
+  [5, 'double', (n) => `la moitié de 10 × ${n}`, (n) => [block(10, n, 5)]],
+  [4, 'double', (n) => `le double de 2 × ${n}`, (n) => [block(2, n), block(2, n)]],
+  [3, 'split', (n) => `2 × ${n} + ${n}`, (n) => [block(2, n), block(1, n)]],
+  [6, 'split', (n) => `5 × ${n} + ${n}`, (n) => [block(5, n), block(1, n)]],
+  [8, 'double', (n) => `le double de 4 × ${n}`, (n) => [block(4, n), block(4, n)]],
+  [6, 'double', (n) => `le double de 3 × ${n}`, (n) => [block(3, n), block(3, n)]],
+  [7, 'split', (n) => `5 × ${n} + 2 × ${n}`, (n) => [block(5, n), block(2, n)]],
+  [8, 'split', (n) => `10 × ${n} − 2 × ${n}`, (n) => [block(10, n, 2)]],
+]
 
 /** The classroom ways to work a question out, without its result: only those that help, best one first. */
 export function waysFor(question: Question): Way[] {
@@ -60,7 +63,10 @@ export function waysFor(question: Question): Way[] {
   if (galaxy === 'mult') {
     const ways = TRICKS
       .filter(([factor]) => factor === a || factor === b)
-      .map(([factor, id, trick]) => ({ id, text: `${sum} = ${trick(factor === a ? b : a)}` }))
+      .map(([factor, id, trick, draw]) => {
+        const n = factor === a ? b : a
+        return { id, text: `${sum} = ${trick(n)}`, blocks: draw(n) }
+      })
     // On each hand, raise what goes beyond 5: raised fingers are tens, folded ones are multiplied.
     const fingers: Way[] = isHard(a) && isHard(b)
       ? [{ id: 'fingers', text: `${sum} = ${a + b - 10} dizaines + ${10 - a} × ${10 - b}` }]
@@ -68,7 +74,7 @@ export function waysFor(question: Question): Way[] {
     return [
       ...ways.filter((way, i) => ways.findIndex((w) => w.id === way.id) === i),
       ...fingers,
-      { id: 'rows', text: `${small} rangées de ${big}` },
+      { id: 'rows', text: `${small} rangées de ${big}`, blocks: [block(small, big)] },
     ]
   }
   const double: Way[] =

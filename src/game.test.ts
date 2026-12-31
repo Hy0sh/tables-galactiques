@@ -60,7 +60,8 @@ test('every worked-out hint gives the right result', () => {
       for (const q of tableOf(galaxy, t)) {
         const ways = waysFor(q)
         assert.equal(new Set(ways.map((w) => w.id)).size, ways.length)
-        for (const { text } of ways) {
+        for (const { text, blocks } of ways) {
+          if (blocks) assert.equal(blocks.reduce((dots, b) => dots + (b.rows - b.gone) * b.columns, 0), solve(q), `drawing of ${text}`)
           const sum = text.split(' = ')[1]
           if (!sum) continue
           const js = sum

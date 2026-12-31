@@ -1,6 +1,6 @@
-import type { CSSProperties } from 'react'
+import { Fragment, type CSSProperties } from 'react'
 import { Hand } from './art'
-import type { Question, Way } from './game'
+import type { Block, Question, Way } from './game'
 
 const dots = (count: number, kind: string): string[] => Array(count).fill(kind)
 
@@ -21,12 +21,21 @@ function TenFrames({ a, b, id }: Question & { id: Way['id'] }) {
   )
 }
 
-// With a cut, the rows after it change colour: 6 × 7 seen as 5 × 7 + 7.
-export function Rows({ a, b, cut = 10 }: Question & { cut?: number }) {
-  const [rows, columns] = [Math.min(a, b), Math.max(a, b)]
+// One block per part of the sum, labelled as in the text.
+function Blocks({ blocks }: { blocks: Block[] }) {
   return (
-    <span className="rows" role="img" aria-label={`${rows} rangées de ${columns} points`} style={{ '--columns': columns } as CSSProperties}>
-      {Array.from({ length: a * b }, (_, i) => <i key={i} className={i < cut * columns ? '' : 'two'} />)}
+    <span className="blocks" role="img" aria-label={blocks.map((b) => `${b.rows} rangées de ${b.columns} points${b.gone ? `, dont ${b.gone} en moins` : ''}`).join(' plus ')}>
+      {blocks.map(({ rows, columns, gone }, side) => (
+        <Fragment key={side}>
+          {side > 0 && <b>+</b>}
+          <span>
+            <span className={side ? 'rows two' : 'rows'} style={{ '--columns': columns } as CSSProperties}>
+              {Array.from({ length: rows * columns }, (_, i) => <i key={i} className={i < (rows - gone) * columns ? '' : 'gone'} />)}
+            </span>
+            <small>{rows > 1 ? `${rows} × ${columns}` : columns}</small>
+          </span>
+        </Fragment>
+      ))}
     </span>
   )
 }
@@ -57,8 +66,8 @@ function HopLine({ a, b }: Question) {
 }
 
 export function Drawing({ way, question }: { way: Way; question: Question }) {
-  if (way.id === 'rows') return <Rows {...question} />
+  if (way.blocks) return <Blocks blocks={way.blocks} />
   if (way.id === 'fingers') return <Hands {...question} />
   if (way.id === 'line') return <HopLine {...question} />
-  return question.galaxy === 'add' ? <TenFrames {...question} id={way.id} /> : null
+  return <TenFrames {...question} id={way.id} />
 }

@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Drawing, Rows } from './Drawing'
+import { Drawing } from './Drawing'
 import { METHODS, waysFor, type Galaxy, type Method } from './game'
 import { AvatarPicker } from './Profiles'
 import type { Profile } from './save'
@@ -35,9 +35,7 @@ export function Pilot({ player, onChange, onBack }: Props) {
                   <input type="radio" name={galaxy} checked={player.help[galaxy] === id} onChange={() => choose(galaxy, id)} />
                   <span><b>{name}</b><br />{way ? way.text : 'Le jeu choisit selon l\'opération'}</span>
                   <span className="drawing">
-                    {galaxy === 'mult' && (id === 'split' || id === 'double')
-                      ? <Rows {...sample} cut={id === 'split' ? 5 : 3} />
-                      : way && <Drawing way={way} question={sample} />}
+                    {way && <Drawing way={way} question={sample} />}
                   </span>
                 </label>
               )
