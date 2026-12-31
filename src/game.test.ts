@@ -33,8 +33,9 @@ test('a planet wakes only once its whole table is done', () => {
 test('hints follow the classroom strategies, best one first', () => {
   const add = (a: number, b: number) => waysFor({ a, b, galaxy: 'add' }).map((w) => w.text)
   const times = (a: number, b: number) => waysFor(mult(a, b)).map((w) => w.text)
-  assert.deepEqual(times(9, 5), ['9 × 5 = 10 × 5 − 5', '9 × 5 = la moitié de 10 × 9', 'Baisse le doigt 5 : dizaines à gauche, unités à droite', '5 rangées de 9'])
+  assert.deepEqual(times(9, 5), ['9 × 5 = 10 × 5 − 5', '9 × 5 = la moitié de 10 × 9', '5 rangées de 9'])
   assert.deepEqual(times(7, 6), ['7 × 6 = 5 × 7 + 7', '7 × 6 = le double de 3 × 7', '7 × 6 = 3 dizaines + 3 × 4', '6 rangées de 7'])
+  assert.ok(times(9, 7).includes('9 × 7 = 6 dizaines + 1 × 3'))
   assert.deepEqual(add(8, 9), ['8 + 9 = 8 + 8 + 1', '8 + 9 = 9 + 1 + 7', '8 + 9 = 8 + 10 − 1', 'Pars de 9 et avance de 8'])
   assert.deepEqual(add(8, 5), ['8 + 5 = 8 + 2 + 3', 'Pars de 8 et avance de 5'])
   assert.deepEqual(add(3, 5), ['Pars de 5 et avance de 3', 'Compte les cases remplies'])

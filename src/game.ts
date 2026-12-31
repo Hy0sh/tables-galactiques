@@ -61,11 +61,8 @@ export function waysFor(question: Question): Way[] {
     const ways = TRICKS
       .filter(([factor]) => factor === a || factor === b)
       .map(([factor, id, trick]) => ({ id, text: `${sum} = ${trick(factor === a ? b : a)}` }))
-    // Times 9: fold one finger out of ten, tens on its left and units on its right.
-    // Otherwise each finger is worth 6 to 10: those up to the touching pair are tens, the others are multiplied.
-    const fingers: Way[] = big === 9 || small === 9
-      ? [{ id: 'fingers', text: `Baisse le doigt ${a === 9 ? b : a} : dizaines à gauche, unités à droite` }]
-      : isHard(a) && isHard(b)
+    // Each finger is worth 6 to 10: those up to the touching pair are tens, the others are multiplied.
+    const fingers: Way[] = isHard(a) && isHard(b)
       ? [{ id: 'fingers', text: `${sum} = ${a + b - 10} dizaines + ${10 - a} × ${10 - b}` }]
       : []
     return [

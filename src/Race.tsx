@@ -75,24 +75,6 @@ function Hands({ a, b }: Question) {
   )
 }
 
-// Ten fingers side by side, thumbs in the middle; the folded one splits tens from units.
-function NineHands({ folded }: { folded: number }) {
-  return (
-    <svg className="hands" viewBox="0 0 150 62" role="img" aria-label={`Dix doigts, le doigt ${folded} est baissé`}>
-      {[34, 42, 44, 40, 28, 28, 40, 44, 42, 34].map((height, i) => {
-        const x = 4 + i * 13 + (i > 4 ? 14 : 0)
-        const tall = i + 1 === folded ? 9 : height
-        return (
-          <g key={i}>
-            <rect x={x} y={48 - tall} width="10" height={tall} rx="4.5" className={i + 1 < folded ? 'tens' : i + 1 > folded ? 'units' : 'folded'} />
-            <text x={x + 5} y="59">{i + 1}</text>
-          </g>
-        )
-      })}
-    </svg>
-  )
-}
-
 // One hop per unit; the landing number stays hidden, it is the answer.
 function HopLine({ a, b }: Question) {
   const start = Math.max(a, b), hops = Math.min(a, b)
@@ -109,10 +91,7 @@ function HopLine({ a, b }: Question) {
 
 function Drawing({ way, question }: { way: Way; question: Question }) {
   if (way.id === 'rows') return <Rows {...question} />
-  if (way.id === 'fingers') {
-    const { a, b } = question
-    return a === 9 || b === 9 ? <NineHands folded={a === 9 ? b : a} /> : <Hands {...question} />
-  }
+  if (way.id === 'fingers') return <Hands {...question} />
   if (way.id === 'line') return <HopLine {...question} />
   return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id !== 'ten'} /> : null
 }
