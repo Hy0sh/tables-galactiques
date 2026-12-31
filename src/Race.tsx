@@ -55,22 +55,36 @@ function Rows({ a, b }: Question) {
   )
 }
 
-// Two hands face to face, little fingers (6) at the bottom, thumbs (10) at the top.
-function Hands({ a, b }: Question) {
-  const y = (n: number) => (10 - n) * 12 + 7
+// Index to little finger, palms towards the player.
+const FINGERS = [{ x: 15, top: 9 }, { x: 24.5, top: 4 }, { x: 34, top: 8 }, { x: 43.5, top: 16 }]
+
+function Hand({ folded }: { folded: number }) {
+  // The thumb folds first, so it is always down from 6 to 9, then the index and so on.
+  const skin = (
+    <>
+      <rect x="14" y="34" width="38.5" height="30" rx="10" />
+      {FINGERS.map(({ x, top }, i) => i + 2 > folded && <rect key={x} x={x} y={top} width="8" height={46 - top} rx="4" />)}
+    </>
+  )
   return (
-    <svg className="hands" viewBox="0 0 150 62" role="img" aria-label={`Le doigt ${a} de la main gauche touche le doigt ${b} de la main droite`}>
-      {[a, b].map((touching, side) => (
-        <g key={side}>
-          {[6, 7, 8, 9, 10].map((n) => (
-            <g key={n}>
-              <rect x={side ? 96 : 4} y={y(n) - 5} width="50" height="10" rx="5" className={n <= touching ? 'tens' : 'units'} />
-              <text x={side ? 121 : 29} y={y(n) + 3}>{n}</text>
-            </g>
-          ))}
-        </g>
-      ))}
-      <path className="touch" d={`M57 ${y(a)}L93 ${y(b)}`} />
+    <>
+      <g className="outline">{skin}</g>
+      <g className="skin">{skin}</g>
+      <g className="folded">
+        {FINGERS.map(({ x }, i) => i + 2 <= folded && <rect key={x} x={x} y="31" width="8" height="17" rx="4" />)}
+        <rect x="13" y="51" width="22" height="8.5" rx="4.25" />
+      </g>
+    </>
+  )
+}
+
+// On each hand, fold what goes beyond 5: folded fingers are tens, raised ones are multiplied.
+function Hands({ a, b }: Question) {
+  return (
+    <svg className="hands" viewBox="0 0 170 82" role="img" aria-label={`Main gauche : ${a - 5} doigts baissés, ${10 - a} levés. Main droite : ${b - 5} baissés, ${10 - b} levés.`}>
+      <g transform="translate(10 2)"><Hand folded={a - 5} /></g>
+      <g transform="translate(160 2) scale(-1 1)"><Hand folded={b - 5} /></g>
+      {[a, b].map((n, side) => <text key={side} x={side ? 127 : 43} y="79">{n} : {n - 5} baissé{n > 6 ? 's' : ''}</text>)}
     </svg>
   )
 }
