@@ -32,6 +32,9 @@ pub struct Profile {
     /// Absent from the saves of the browser prototype.
     #[serde(default)]
     mistakes: PerGalaxy<Mistakes>,
+    /// Absent from the saves of version 0.1.0.
+    #[serde(default, rename = "showTable")]
+    show_table: bool,
 }
 
 pub fn load(path: &Path) -> io::Result<Vec<Profile>> {
@@ -86,6 +89,11 @@ mod tests {
         store(&path, &profiles).unwrap();
         store(&path, &profiles).unwrap();
         assert_eq!(load(&path).unwrap(), profiles);
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("\"showTable\": false")
+        );
         fs::remove_dir_all(dir).unwrap();
     }
 

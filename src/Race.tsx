@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, MIX, RACE_MS, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, turboFor,
+  asText, expected, HINT_MS, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, strategy, SUPER_CHARGE, SUPER_POINTS, tableOf,
+  turboFor,
   type Galaxy, type Question, type Result,
 } from './game'
 import { sound, startMusic } from './sound'
@@ -19,6 +20,7 @@ type Props = {
   questions: Question[]
   ship: number
   awake: boolean
+  showTable: boolean
   onTurbo: (turbo: number) => void
   onFinish: (result: Result) => void
   onQuit: () => void
@@ -26,16 +28,24 @@ type Props = {
 
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
 
-// One dot per unit, in packs of five, to count on when the sum does not come by itself.
-function Dots({ a, b, hole }: Question) {
+// Ten-frames, as used in class: the bigger number first, so the other one visibly fills up the ten.
+// Doubles and near doubles get one frame each, to show the twin numbers.
+function TenFrames({ a, b }: Question) {
+  const big = Math.max(a, b)
+  const start = Math.abs(a - b) <= 1 ? 10 : big
+  const end = start + a + b - big
   return (
-    <span className={`dots${hole ? ' hollow' : ''}`} role="img" aria-label={`${a} points et ${b} points à compter`}>
-      {[a, b].map((n, side) => <span key={side}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>)}
+    <span className="frames" role="img" aria-label={`${big} points et ${a + b - big} points à compter`}>
+      {Array.from({ length: Math.ceil(end / 10) }, (_, frame) => (
+        <span key={frame}>
+          {Array.from({ length: 10 }, (_, i) => frame * 10 + i).map((n) => <i key={n} className={n < big ? 'one' : n >= start && n < end ? 'two' : ''} />)}
+        </span>
+      ))}
     </span>
   )
 }
 
-export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish, onQuit }: Props) {
+export function Race({ galaxy, table, questions, ship, awake, showTable, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(RACE_MS)
   const [question, setQuestion] = useState(questions[0])
@@ -51,24 +61,26 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
   const [solved, setSolved] = useState<Question[]>([])
   const [effects, setEffects] = useState<Effect[]>([])
   const asked = useRef(0)
-  const drawn = useRef(1)
+  const rest = useRef(questions.slice(1))
   const effectId = useRef(0)
   const retries = useRef<{ question: Question; due: number }[]>([])
   const scene = useRef<HTMLDivElement>(null)
   const rockRef = useRef<HTMLDivElement>(null)
   const music = useRef<ReturnType<typeof startMusic>>(undefined)
 
-  const { goals, approach, hintAfter } = RULES[galaxy]
+  const { goals, approach } = RULES[galaxy]
   const turbo = turboFor(streak)
   const started = count === 0
   const sprint = started && left <= SPRINT_MS
   const charged = charge >= SUPER_CHARGE
   // The clock stops during a correction: a mistake never costs time.
   const flying = started && !fixing
-  const progress = Math.min(correct / goals[2], 1)
+  const advanced = reached(solved, galaxy, table)
+  const progress = Math.min(advanced / goals[2], 1)
   const shipX = 4 + progress * 10
   const nose = shipX + 18
-  const wokenNow = !awake && correct >= goals[0]
+  const wokenNow = !awake && advanced >= goals[0]
+  const learning = !awake && !wokenNow
 
   useEffect(() => onTurbo(turbo * (sprint ? 1.5 : 1)), [turbo, sprint, onTurbo])
 
@@ -102,10 +114,10 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
 
   useEffect(() => {
     setHint(false)
-    if (!started || !hintAfter) return
-    const id = setTimeout(() => setHint(true), hintAfter)
+    if (!flying || !learning) return
+    const id = setTimeout(() => setHint(true), HINT_MS)
     return () => clearTimeout(id)
-  }, [question, started, hintAfter])
+  }, [question, flying, learning])
 
   useEffect(() => {
     if (left === 0) onFinish({ correct, score, missed, solved })
@@ -132,9 +144,10 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
   }
 
   function draw() {
-    const next = questions[drawn.current++ % questions.length]
-    // A retry may have come in between: never ask for the same result twice in a row.
-    return solve(next) === solve(question) ? questions[drawn.current++ % questions.length] : next
+    if (rest.current.length < 2) rest.current.push(...questions)
+    // A retry may have come in between: never ask for the same result twice in a row, but keep the question for later.
+    const next = solve(rest.current[0]) === solve(question) ? 1 : 0
+    return rest.current.splice(next, 1)[0]
   }
 
   function advance() {
@@ -224,7 +237,7 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
         <div className="course" role="img" aria-label={`${correct} bonnes réponses`}>
           <i style={{ width: `${progress * 100}%` }} />
           {goals.map((goal) => (
-            <span key={goal} style={{ left: `${(goal / goals[2]) * 100}%` }}><Star on={correct >= goal} /></span>
+            <span key={goal} style={{ left: `${(goal / goals[2]) * 100}%` }}><Star on={advanced >= goal} /></span>
           ))}
           <span className="marker" style={{ left: `${progress * 100}%` }}><Ship kind={ship} /></span>
         </div>
@@ -285,23 +298,34 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
               : <>{asText(question)} = {answerBox}</>}
           </p>
         )}
-        {hintAfter && started && (hint || fixing) && <Dots {...question} />}
+        {started && (hint || fixing) && (
+          <div className="clue">
+            {galaxy === 'add' && <TenFrames {...question} />}
+            <b>{strategy(question)}</b>
+          </div>
+        )}
         <p className="note" aria-live="polite">
           {fixing
             ? `Presque ! Retiens bien : ${asText(question)} = ${solve(question)}`
             : !started ? 'Prépare tes doigts sur les chiffres'
             : rock.golden ? 'Astéroïde doré : points doublés !'
-            : hint ? (question.hole ? 'Compte les points vides' : 'Tu peux compter les points')
+            : hint ? 'Sers-toi de l\'indice au-dessus'
             : question.hole ? 'Trouve le nombre caché pour tirer'
             : 'Tape la réponse pour tirer'}
         </p>
       </div>
 
+      {showTable && learning && table !== MIX && (
+        <ul className="crib" aria-label="Table complète">
+          {tableOf(galaxy, table).map((q) => <li key={q.b}>{asText(q)} = <b>{solve(q)}</b></li>)}
+        </ul>
+      )}
+
       <div className={`super-tank${charged ? ' ready' : ''}`} role="img" aria-label={`Super tir chargé à ${charge} sur ${SUPER_CHARGE}`}>
         <div>{Array.from({ length: SUPER_CHARGE }, (_, i) => <i key={i} className={i < charge ? 'on' : ''} />)}</div>
         <b>{charged ? 'Appuie sur Espace !' : 'Super tir'}</b>
       </div>
-      <button className="quit" onClick={onQuit}>Quitter la course</button>
+      <button className="plain quit" onClick={onQuit}>Quitter la course</button>
     </div>
   )
 }

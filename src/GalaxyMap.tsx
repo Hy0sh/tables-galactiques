@@ -28,11 +28,12 @@ type Props = {
   setTable: (table: number) => void
   onGalaxy: (galaxy: Galaxy) => void
   onShip: (ship: number) => void
+  onShowTable: (show: boolean) => void
   onLeave: () => void
   onLaunch: () => void
 }
 
-export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, onLeave, onLaunch }: Props) {
+export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, onShowTable, onLeave, onLaunch }: Props) {
   const launch = useRef<HTMLButtonElement>(null)
   const index = TABLES.indexOf(table)
   const spot = SPOTS[index]
@@ -95,8 +96,12 @@ export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, o
 
       <button className="player" onClick={onLeave}>
         <Planet table={player.avatar} awake bare />
-        <span><b>{player.name}</b><br /><Star on /> {total} étoile{total > 1 ? 's' : ''}<br /><u>Changer de pilote</u></span>
+        <span><b>{player.name}</b><br /><Star on /> {total} étoile{total > 1 ? 's' : ''}<br /><span className="plain">Changer de pilote</span></span>
       </button>
+      <label className="show-table">
+        <input type="checkbox" checked={player.showTable} onChange={(e) => { onShowTable(e.target.checked); launch.current?.focus() }} />
+        Table affichée jusqu'à la 1re étoile
+      </label>
 
       <div className="hangar" role="group" aria-label="Choisir un vaisseau">
         {SHIPS.map((s, i) => (

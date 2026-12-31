@@ -6,17 +6,58 @@ export type Result = { correct: number; score: number; missed: Question[]; solve
 
 export const MIX = 0
 export const TABLES = [2, 3, 4, 5, 6, 7, 8, 9, 10, MIX]
-// The additions are for a younger player: slower asteroids, fewer answers per star, dots to count.
-export const RULES: Record<Galaxy, { goals: number[]; approach: number; hintAfter?: number }> = {
-  mult: { goals: [8, 14, 20], approach: 9 },
-  add: { goals: [5, 9, 13], approach: 16, hintAfter: 5000 },
+// The additions are for a younger player: slower asteroids, fewer answers for the last stars.
+// The first goal is the size of a table, and first is the smallest number added or multiplied.
+export const RULES: Record<Galaxy, { goals: number[]; approach: number; first: number }> = {
+  mult: { goals: [9, 14, 20], approach: 9, first: 2 },
+  add: { goals: [10, 12, 14], approach: 16, first: 1 },
 }
+export const HINT_MS = 5000
 export const RACE_MS = Number(new URLSearchParams(globalThis.location?.search ?? '').get('t') ?? 60) * 1000
 
 export const solve = ({ a, b, galaxy }: Question) => (galaxy === 'add' ? a + b : a * b)
 export const expected = (q: Question) => (q.hole ? q.b : solve(q))
 export const asText = ({ a, b, galaxy }: Question) => `${a} ${galaxy === 'add' ? '+' : '×'} ${b}`
-export const starsFor = (correct: number, galaxy: Galaxy) => RULES[galaxy].goals.filter((goal) => correct >= goal).length
+export const tableOf = (galaxy: Galaxy, table: number): Question[] =>
+  Array.from({ length: RULES[galaxy].goals[0] }, (_, i) => ({ a: table, b: RULES[galaxy].first + i, galaxy }))
+
+/** Repeats only count once the whole table is done, or one answer per table in the black hole. */
+export function reached(solved: Question[], galaxy: Galaxy, table: number) {
+  const distinct = new Set(solved.map(({ a, b }) => (table === MIX ? a : b))).size
+  const whole = table === MIX ? TABLES.length - 1 : RULES[galaxy].goals[0]
+  return distinct < whole ? distinct : solved.length
+}
+export const starsFor = (count: number, galaxy: Galaxy) => RULES[galaxy].goals.filter((goal) => count >= goal).length
+
+// Easiest first: 7 × 9 is worked out from 9, not from 7.
+const TRICKS: [factor: number, trick: (n: number) => string][] = [
+  [10, (n) => `${n} dizaine${n > 1 ? 's' : ''}`],
+  [2, (n) => `${n} + ${n}`],
+  [9, (n) => `10 × ${n} − ${n}`],
+  [5, (n) => `la moitié de 10 × ${n}`],
+  [4, (n) => `le double de 2 × ${n}`],
+  [3, (n) => `2 × ${n} + ${n}`],
+  [6, (n) => `5 × ${n} + ${n}`],
+  [8, (n) => `le double de 4 × ${n}`],
+  [7, (n) => `5 × ${n} + 2 × ${n}`],
+]
+
+/** The classroom way to work a question out, without its result. */
+export function strategy(question: Question) {
+  const { a, b, galaxy } = question
+  const small = Math.min(a, b), big = Math.max(a, b)
+  if (galaxy === 'mult') {
+    const [factor, trick] = TRICKS.find(([f]) => f === a || f === b)!
+    return `${asText(question)} = ${trick(factor === a ? b : a)}`
+  }
+  if (small === big) return `${asText(question)}, c'est le double de ${a}`
+  if (big === 10) return `Une dizaine et encore ${small}`
+  if (small === 1) return `Quel nombre vient juste après ${big} ?`
+  if (small + big === 10) return 'La boîte de dix est-elle pleine ?'
+  if (big - small === 1) return `${asText(question)} = ${small} + ${small} + 1`
+  if (small + big > 10) return `${asText(question)} = ${big} + ${10 - big} + ${small + big - 10}`
+  return `Pars de ${big} et avance de ${small}`
+}
 export const SPRINT_MS = 10_000
 export const SUPER_CHARGE = 8
 export const SUPER_POINTS = 100
