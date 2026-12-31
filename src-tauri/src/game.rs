@@ -63,13 +63,15 @@ pub fn draw(
         .map(|(a, b)| (a, b, weight(galaxy, a, b, mistakes)))
         .collect();
 
+    // Waking a planet takes the whole table (one answer per table in the black hole): ask that first.
+    let mut unseen = pairs.clone();
     let mut previous = None;
     (0..count)
         .map(|_| {
+            let pool = if unseen.is_empty() { &pairs } else { &unseen };
             // Never the same result twice in a row.
             let open = || {
-                pairs
-                    .iter()
+                pool.iter()
                     .filter(|(a, b, _)| Some(solve(galaxy, *a, *b)) != previous)
             };
             let mut roll = rand::random_range(0..open().map(|p| p.2).sum());
@@ -81,6 +83,7 @@ pub fn draw(
                 })
                 .expect("the roll is below the total weight");
             previous = Some(solve(galaxy, a, b));
+            unseen.retain(|p| if table == MIX { p.0 != a } else { p.1 != b });
             Question {
                 a,
                 b,
@@ -93,6 +96,8 @@ pub fn draw(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeSet;
+
     use super::*;
 
     #[test]
@@ -111,6 +116,32 @@ mod tests {
                 );
                 assert!(race.iter().any(|q| q.hole) && race.iter().any(|q| !q.hole));
             }
+        }
+    }
+
+    #[test]
+    fn starts_with_the_whole_table() {
+        let distinct = |race: &[Question], key: fn(&Question) -> u32| {
+            race.iter().map(key).collect::<BTreeSet<_>>().len()
+        };
+        for _ in 0..200 {
+            let none = Mistakes::new();
+            assert_eq!(
+                distinct(&draw(Galaxy::Mult, 7, false, &none, 9), |q| q.b),
+                9
+            );
+            assert_eq!(
+                distinct(&draw(Galaxy::Add, 7, false, &none, 10), |q| q.b),
+                10
+            );
+            assert_eq!(
+                distinct(&draw(Galaxy::Mult, MIX, false, &none, 9), |q| q.a),
+                9
+            );
+            assert_eq!(
+                distinct(&draw(Galaxy::Add, MIX, false, &none, 9), |q| q.a),
+                9
+            );
         }
     }
 

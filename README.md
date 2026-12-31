@@ -1,8 +1,34 @@
 # Tables galactiques
 
-Jeu spatial pour réviser les tables de multiplication et d'addition. Interface React, application de bureau Tauri, règles de tirage et sauvegarde en Rust.
+Jeu spatial pour réviser les tables de multiplication et d'addition. L'enfant pilote un vaisseau et réveille des planètes endormies : une planète par table, et un trou noir qui les mélange toutes.
+
+| | |
+|---|---|
+| ![La carte des planètes, réveillées ou endormies](docs/carte.webp) | ![Une course avec l'indice des doigts sur 7 × 8](docs/course.webp) |
+| ![La correction de 7 + 3 avec les amis de 10](docs/correction.webp) | ![La page profil et les exemples de chaque aide](docs/profil.webp) |
+
+## Le jeu
+
+- **Une course dure 60 secondes.** Chaque bonne réponse détruit un astéroïde ; les séries donnent du turbo. Une erreur arrête le chrono, montre la réponse et revient un peu plus tard.
+- **Une planète se réveille quand toute sa table est réussie** dans la même course. Le trou noir demande une réussite dans chaque table. Deux autres étoiles récompensent la vitesse, et les étoiles débloquent des vaisseaux.
+- **Après la première étoile**, des opérations à trou apparaissent (`5 × ? = 40`).
+
+## Les aides
+
+Tant que la deuxième étoile d'une table n'est pas gagnée, un indice apparaît après 5 secondes d'hésitation. La troisième étoile se gagne sans aucune aide. Il montre une méthode, jamais le résultat. La touche → passe à la méthode suivante.
+
+| Multiplications | Additions |
+|---|---|
+| Décomposer : `9 × 5 = 10 × 5 − 5` | Doubles : `8 + 9 = 8 + 8 + 1` |
+| Doubles et moitiés : `7 × 6 = le double de 3 × 7` | Boîte de dix : `8 + 5 = 8 + 2 + 3` |
+| Avec les doigts, de 6 à 9 | Plus 10, moins 1 : `7 + 9 = 7 + 10 − 1` |
+| Rangées de points | Avancer sur la ligne |
+
+La page « Mon profil » règle, pour chaque enfant, la méthode préférée, la planète qui le représente et l'affichage de la table complète pendant la course. Une case y désactive toutes les aides.
 
 ## Développer
+
+Interface React, application de bureau Tauri, règles de tirage et sauvegarde en Rust.
 
 ```sh
 pnpm install
@@ -19,6 +45,10 @@ Tests : `pnpm test` et `cargo test` dans `src-tauri`.
 ## Publier une version
 
 Changer `version` dans `package.json`, `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json`, puis pousser un tag `v…` du même numéro. GitHub publie l'installateur Windows et l'application Mac dans les Releases.
+
+## Plus tard
+
+- Révision des conjugaisons.
 
 ## Sauvegarde
 

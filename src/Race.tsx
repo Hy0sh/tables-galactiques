@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, MIX, RACE_MS, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, turboFor,
-  type Galaxy, type Question, type Result,
+  AIDED_STARS, asText, expected, HINT_MS, memoFor, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, starsFor, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
+  waysFor,
+  type Galaxy, type Method, type Question, type Result,
 } from './game'
+import { Drawing } from './Drawing'
 import { sound, startMusic } from './sound'
 
 const RETRY_AFTER = 3
@@ -18,7 +20,10 @@ type Props = {
   table: number
   questions: Question[]
   ship: number
-  awake: boolean
+  stars: number
+  aided: boolean
+  showTable: boolean
+  help: Method | ''
   onTurbo: (turbo: number) => void
   onFinish: (result: Result) => void
   onQuit: () => void
@@ -26,22 +31,14 @@ type Props = {
 
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
 
-// One dot per unit, in packs of five, to count on when the sum does not come by itself.
-function Dots({ a, b, hole }: Question) {
-  return (
-    <span className={`dots${hole ? ' hollow' : ''}`} role="img" aria-label={`${a} points et ${b} points à compter`}>
-      {[a, b].map((n, side) => <span key={side}>{Array.from({ length: n }, (_, i) => <i key={i} />)}</span>)}
-    </span>
-  )
-}
-
-export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish, onQuit }: Props) {
+export function Race({ galaxy, table, questions, ship, stars, aided, showTable, help, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(RACE_MS)
   const [question, setQuestion] = useState(questions[0])
   const [rock, setRock] = useState({ id: 0, lane: 1, golden: false })
   const [typed, setTyped] = useState('')
   const [hint, setHint] = useState(false)
+  const [method, setMethod] = useState(help)
   const [fixing, setFixing] = useState(false)
   const [correct, setCorrect] = useState(0)
   const [streak, setStreak] = useState(0)
@@ -51,24 +48,31 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
   const [solved, setSolved] = useState<Question[]>([])
   const [effects, setEffects] = useState<Effect[]>([])
   const asked = useRef(0)
-  const drawn = useRef(1)
+  const rest = useRef(questions.slice(1))
   const effectId = useRef(0)
   const retries = useRef<{ question: Question; due: number }[]>([])
   const scene = useRef<HTMLDivElement>(null)
   const rockRef = useRef<HTMLDivElement>(null)
   const music = useRef<ReturnType<typeof startMusic>>(undefined)
 
-  const { goals, approach, hintAfter } = RULES[galaxy]
+  const { goals, approach } = RULES[galaxy]
   const turbo = turboFor(streak)
   const started = count === 0
   const sprint = started && left <= SPRINT_MS
   const charged = charge >= SUPER_CHARGE
   // The clock stops during a correction: a mistake never costs time.
   const flying = started && !fixing
-  const progress = Math.min(correct / goals[2], 1)
+  const advanced = reached(solved, galaxy, table)
+  const progress = Math.min(advanced / goals[2], 1)
   const shipX = 4 + progress * 10
   const nose = shipX + 18
-  const wokenNow = !awake && correct >= goals[0]
+  const awake = stars > 0
+  const wokenNow = !awake && advanced >= goals[0]
+  const helping = aided && Math.max(stars, starsFor(advanced, galaxy)) < AIDED_STARS
+  const clue = started && helping && (hint || fixing)
+  const ways = waysFor(question)
+  const way = ways.find((w) => w.id === method) ?? ways[0]
+  const otherWay = () => setMethod(ways[(ways.indexOf(way) + 1) % ways.length].id)
 
   useEffect(() => onTurbo(turbo * (sprint ? 1.5 : 1)), [turbo, sprint, onTurbo])
 
@@ -102,10 +106,10 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
 
   useEffect(() => {
     setHint(false)
-    if (!started || !hintAfter) return
-    const id = setTimeout(() => setHint(true), hintAfter)
+    if (!flying || !helping) return
+    const id = setTimeout(() => setHint(true), HINT_MS)
     return () => clearTimeout(id)
-  }, [question, started, hintAfter])
+  }, [question, flying, helping])
 
   useEffect(() => {
     if (left === 0) onFinish({ correct, score, missed, solved })
@@ -132,9 +136,10 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
   }
 
   function draw() {
-    const next = questions[drawn.current++ % questions.length]
-    // A retry may have come in between: never ask for the same result twice in a row.
-    return solve(next) === solve(question) ? questions[drawn.current++ % questions.length] : next
+    if (rest.current.length < 2) rest.current.push(...questions)
+    // A retry may have come in between: never ask for the same result twice in a row, but keep the question for later.
+    const next = solve(rest.current[0]) === solve(question) ? 1 : 0
+    return rest.current.splice(next, 1)[0]
   }
 
   function advance() {
@@ -142,7 +147,9 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
     const due = retries.current.findIndex((r) => r.due <= asked.current)
     const next = due >= 0 ? retries.current.splice(due, 1)[0].question : draw()
     setQuestion(next)
-    setRock({ id: rock.id + 1, lane: (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3, golden: rollGold(next) })
+    // Hints cover the lowest lane, so it stays empty while they may show up.
+    const lane = helping ? 1 - rock.lane : (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3
+    setRock({ id: rock.id + 1, lane, golden: rollGold(next) })
     setTyped('')
   }
 
@@ -202,6 +209,7 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
         return
       }
       if (!flying) return
+      if (e.key === 'ArrowRight' && clue) return otherWay()
       if (e.key === 'Backspace') return setTyped(typed.slice(0, -1))
       // Physical key, not character: AZERTY digits need Shift on the top row.
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
@@ -224,7 +232,7 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
         <div className="course" role="img" aria-label={`${correct} bonnes réponses`}>
           <i style={{ width: `${progress * 100}%` }} />
           {goals.map((goal) => (
-            <span key={goal} style={{ left: `${(goal / goals[2]) * 100}%` }}><Star on={correct >= goal} /></span>
+            <span key={goal} style={{ left: `${(goal / goals[2]) * 100}%` }}><Star on={advanced >= goal} /></span>
           ))}
           <span className="marker" style={{ left: `${progress * 100}%` }}><Ship kind={ship} /></span>
         </div>
@@ -285,23 +293,38 @@ export function Race({ galaxy, table, questions, ship, awake, onTurbo, onFinish,
               : <>{asText(question)} = {answerBox}</>}
           </p>
         )}
-        {hintAfter && started && (hint || fixing) && <Dots {...question} />}
+        {clue && (
+          <div className="clue">
+            <span className="drawing"><Drawing way={way} question={question} /></span>
+            <b>{way.text}</b>
+            {!fixing && ways.length > 1 && (
+              // Blurred so that Space keeps firing the super shot.
+              <button className="plain" onClick={(e) => { e.currentTarget.blur(); otherWay() }}>Autre méthode →</button>
+            )}
+          </div>
+        )}
         <p className="note" aria-live="polite">
           {fixing
-            ? `Presque ! Retiens bien : ${asText(question)} = ${solve(question)}`
+            ? `Presque ! ${memoFor(question) ?? `Retiens bien : ${asText(question)} = ${solve(question)}`}`
             : !started ? 'Prépare tes doigts sur les chiffres'
             : rock.golden ? 'Astéroïde doré : points doublés !'
-            : hint ? (question.hole ? 'Compte les points vides' : 'Tu peux compter les points')
+            : hint ? 'Sers-toi de l\'indice au-dessus'
             : question.hole ? 'Trouve le nombre caché pour tirer'
             : 'Tape la réponse pour tirer'}
         </p>
       </div>
 
+      {showTable && helping && table !== MIX && (
+        <ul className="crib" aria-label="Table complète">
+          {tableOf(galaxy, table).map((q) => <li key={q.b}>{asText(q)} = <b>{solve(q)}</b></li>)}
+        </ul>
+      )}
+
       <div className={`super-tank${charged ? ' ready' : ''}`} role="img" aria-label={`Super tir chargé à ${charge} sur ${SUPER_CHARGE}`}>
         <div>{Array.from({ length: SUPER_CHARGE }, (_, i) => <i key={i} className={i < charge ? 'on' : ''} />)}</div>
         <b>{charged ? 'Appuie sur Espace !' : 'Super tir'}</b>
       </div>
-      <button className="quit" onClick={onQuit}>Quitter la course</button>
+      <button className="plain quit" onClick={onQuit}>Quitter la course</button>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { SHIPS } from './art'
 import { GalaxyMap } from './GalaxyMap'
-import { learn, starsFor, type Galaxy, type Question, type Result } from './game'
+import { learn, reached, starsFor, type Galaxy, type Question, type Result } from './game'
+import { Pilot } from './Pilot'
 import { Profiles } from './Profiles'
 import { Race } from './Race'
 import { Results } from './Results'
@@ -36,7 +37,7 @@ export function App({ saved }: { saved: Profile[] }) {
   const [problem, setProblem] = useState(false)
   const [questions, setQuestions] = useState<Question[]>([])
   const [playerId, setPlayerId] = useState<string>()
-  const [screen, setScreen] = useState<'map' | 'race' | 'results'>('map')
+  const [screen, setScreen] = useState<'map' | 'profile' | 'race' | 'results'>('map')
   const [table, setTable] = useState(2)
   const [outcome, setOutcome] = useState<{ result: Result; best: boolean; wasAwake: boolean; unlocked?: string }>()
   const [turbo, setTurbo] = useState(1)
@@ -73,7 +74,7 @@ export function App({ saved }: { saved: Profile[] }) {
   const finish = useCallback((result: Result) => {
     if (!player) return
     const old = player.records[galaxy][table] ?? { stars: 0, score: 0 }
-    const record = { stars: Math.max(old.stars, starsFor(result.correct, galaxy)), score: Math.max(old.score, result.score) }
+    const record = { stars: Math.max(old.stars, starsFor(reached(result.solved, galaxy, table), galaxy)), score: Math.max(old.score, result.score) }
     const next = {
       ...player,
       records: { ...player.records, [galaxy]: { ...player.records[galaxy], [table]: record } },
@@ -102,15 +103,20 @@ export function App({ saved }: { saved: Profile[] }) {
             {...{ player, galaxy, table, setTable }}
             onGalaxy={(next) => { update({ ...player, galaxy: next }); setTable(firstAsleep(player.records[next])) }}
             onShip={(ship) => update({ ...player, ship })}
+            onProfile={() => setScreen('profile')}
             onLeave={() => setPlayerId(undefined)}
             onLaunch={launch}
           />
         )}
+        {player && screen === 'profile' && <Pilot player={player} onChange={update} onBack={() => setScreen('map')} />}
         {player && screen === 'race' && (
           <Race
             {...{ galaxy, table, questions }}
             ship={player.ship}
-            awake={Boolean(player.records[galaxy][table]?.stars)}
+            stars={player.records[galaxy][table]?.stars ?? 0}
+            aided={player.aided}
+            showTable={player.showTable}
+            help={player.help[galaxy]}
             onTurbo={setTurbo}
             onFinish={finish}
             onQuit={() => setScreen('map')}
@@ -120,7 +126,7 @@ export function App({ saved }: { saved: Profile[] }) {
           <Results {...outcome} galaxy={galaxy} table={table} onReplay={launch} onMap={() => setScreen('map')} />
         )}
         {problem && <p className="problem" role="alert">La sauvegarde ne fonctionne pas : appelle un adulte avant de fermer le jeu.</p>}
-        <button className="mute" onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>
+        <button className="plain mute" onClick={() => { setMuted(!quiet); setQuiet(!quiet) }}>
           {quiet ? 'Remettre le son' : 'Couper le son'}
         </button>
       </main>

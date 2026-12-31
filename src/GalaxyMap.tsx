@@ -28,11 +28,12 @@ type Props = {
   setTable: (table: number) => void
   onGalaxy: (galaxy: Galaxy) => void
   onShip: (ship: number) => void
+  onProfile: () => void
   onLeave: () => void
   onLaunch: () => void
 }
 
-export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, onLeave, onLaunch }: Props) {
+export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, onProfile, onLeave, onLaunch }: Props) {
   const launch = useRef<HTMLButtonElement>(null)
   const index = TABLES.indexOf(table)
   const spot = SPOTS[index]
@@ -93,10 +94,14 @@ export function GalaxyMap({ player, galaxy, table, setTable, onGalaxy, onShip, o
         <p className="hint">Flèches pour choisir, Entrée pour décoller</p>
       </section>
 
-      <button className="player" onClick={onLeave}>
+      <div className="player">
         <Planet table={player.avatar} awake bare />
-        <span><b>{player.name}</b><br /><Star on /> {total} étoile{total > 1 ? 's' : ''}<br /><u>Changer de pilote</u></span>
-      </button>
+        <span><b>{player.name}</b><br /><Star on /> {total} étoile{total > 1 ? 's' : ''}</span>
+        <div>
+          <button className="plain" onClick={onProfile}>Mon profil</button>
+          <button className="plain" onClick={onLeave}>Changer de pilote</button>
+        </div>
+      </div>
 
       <div className="hangar" role="group" aria-label="Choisir un vaisseau">
         {SHIPS.map((s, i) => (

@@ -7,6 +7,20 @@ import { allStars, type Profile } from './save'
 const MAX_PROFILES = 9
 const AVATARS = TABLES.filter((t) => t !== MIX)
 
+export function AvatarPicker({ avatar, onPick }: { avatar: number; onPick: (avatar: number) => void }) {
+  return (
+    <fieldset className="avatars">
+      <legend>Choisis ta planète</legend>
+      {AVATARS.map((t) => (
+        <label key={t}>
+          <input type="radio" name="avatar" checked={avatar === t} onChange={() => onPick(t)} aria-label={WORLDS[t].name} />
+          <Planet table={t} awake={avatar === t} bare />
+        </label>
+      ))}
+    </fieldset>
+  )
+}
+
 type Props = {
   profiles: Profile[]
   onPick: (id: string) => void
@@ -30,15 +44,7 @@ export function Profiles({ profiles, onPick, onCreate }: Props) {
           <input autoFocus required maxLength={12} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <p className="warning" role="alert">{taken && 'Ce nom est déjà pris, choisis-en un autre.'}</p>
-        <fieldset>
-          <legend>Choisis ta planète</legend>
-          {AVATARS.map((t) => (
-            <label key={t}>
-              <input type="radio" name="avatar" checked={avatar === t} onChange={() => setAvatar(t)} aria-label={WORLDS[t].name} />
-              <Planet table={t} awake={avatar === t} bare />
-            </label>
-          ))}
-        </fieldset>
+        <AvatarPicker avatar={avatar} onPick={setAvatar} />
         <div className="galaxies" role="group" aria-label="Avec quoi veux-tu commencer ?">
           <button type="button" aria-pressed={galaxy === 'mult'} onClick={() => setGalaxy('mult')}><b aria-hidden="true">×</b>Multiplications</button>
           <button type="button" aria-pressed={galaxy === 'add'} onClick={() => setGalaxy('add')}><b aria-hidden="true">+</b>Additions</button>

@@ -32,6 +32,18 @@ pub struct Profile {
     /// Absent from the saves of the browser prototype.
     #[serde(default)]
     mistakes: PerGalaxy<Mistakes>,
+    /// Absent from the saves of version 0.1.0.
+    #[serde(default, rename = "showTable")]
+    show_table: bool,
+    #[serde(default = "aided_by_default")]
+    aided: bool,
+    /// Favourite kind of hint, empty when the game chooses.
+    #[serde(default)]
+    help: PerGalaxy<String>,
+}
+
+fn aided_by_default() -> bool {
+    true
 }
 
 pub fn load(path: &Path) -> io::Result<Vec<Profile>> {
@@ -86,6 +98,12 @@ mod tests {
         store(&path, &profiles).unwrap();
         store(&path, &profiles).unwrap();
         assert_eq!(load(&path).unwrap(), profiles);
+        assert!(
+            fs::read_to_string(&path)
+                .unwrap()
+                .contains("\"showTable\": false")
+        );
+        assert!(profiles[0].aided);
         fs::remove_dir_all(dir).unwrap();
     }
 
