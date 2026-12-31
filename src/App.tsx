@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SHIPS } from './art'
 import { GalaxyMap } from './GalaxyMap'
 import { learn, reached, starsFor, type Galaxy, type Question, type Result } from './game'
+import { Pilot } from './Pilot'
 import { Profiles } from './Profiles'
 import { Race } from './Race'
 import { Results } from './Results'
@@ -36,7 +37,7 @@ export function App({ saved }: { saved: Profile[] }) {
   const [problem, setProblem] = useState(false)
   const [questions, setQuestions] = useState<Question[]>([])
   const [playerId, setPlayerId] = useState<string>()
-  const [screen, setScreen] = useState<'map' | 'race' | 'results'>('map')
+  const [screen, setScreen] = useState<'map' | 'profile' | 'race' | 'results'>('map')
   const [table, setTable] = useState(2)
   const [outcome, setOutcome] = useState<{ result: Result; best: boolean; wasAwake: boolean; unlocked?: string }>()
   const [turbo, setTurbo] = useState(1)
@@ -102,17 +103,19 @@ export function App({ saved }: { saved: Profile[] }) {
             {...{ player, galaxy, table, setTable }}
             onGalaxy={(next) => { update({ ...player, galaxy: next }); setTable(firstAsleep(player.records[next])) }}
             onShip={(ship) => update({ ...player, ship })}
-            onShowTable={(showTable) => update({ ...player, showTable })}
+            onProfile={() => setScreen('profile')}
             onLeave={() => setPlayerId(undefined)}
             onLaunch={launch}
           />
         )}
+        {player && screen === 'profile' && <Pilot player={player} onChange={update} onBack={() => setScreen('map')} />}
         {player && screen === 'race' && (
           <Race
             {...{ galaxy, table, questions }}
             ship={player.ship}
             awake={Boolean(player.records[galaxy][table]?.stars)}
             showTable={player.showTable}
+            help={player.help[galaxy]}
             onTurbo={setTurbo}
             onFinish={finish}
             onQuit={() => setScreen('map')}

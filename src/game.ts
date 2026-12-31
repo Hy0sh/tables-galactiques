@@ -29,34 +29,62 @@ export function reached(solved: Question[], galaxy: Galaxy, table: number) {
 }
 export const starsFor = (count: number, galaxy: Galaxy) => RULES[galaxy].goals.filter((goal) => count >= goal).length
 
+export type Method = 'split' | 'double' | 'fingers' | 'rows' | 'ten' | 'line'
+export const METHODS: Record<Galaxy, { id: Method; name: string }[]> = {
+  mult: [{ id: 'split', name: 'Décomposer' }, { id: 'double', name: 'Doubles et moitiés' }, { id: 'fingers', name: 'Avec les doigts' }, { id: 'rows', name: 'Rangées de points' }],
+  add: [{ id: 'double', name: 'Doubles' }, { id: 'ten', name: 'Boîte de dix' }, { id: 'line', name: 'Avancer sur la ligne' }],
+}
+
 // Easiest first: 7 × 9 is worked out from 9, not from 7.
-const TRICKS: [factor: number, trick: (n: number) => string][] = [
-  [10, (n) => `${n} dizaine${n > 1 ? 's' : ''}`],
-  [2, (n) => `${n} + ${n}`],
-  [9, (n) => `10 × ${n} − ${n}`],
-  [5, (n) => `la moitié de 10 × ${n}`],
-  [4, (n) => `le double de 2 × ${n}`],
-  [3, (n) => `2 × ${n} + ${n}`],
-  [6, (n) => `5 × ${n} + ${n}`],
-  [8, (n) => `le double de 4 × ${n}`],
-  [7, (n) => `5 × ${n} + 2 × ${n}`],
+const TRICKS: [factor: number, id: Method, trick: (n: number) => string][] = [
+  [10, 'split', (n) => `${n} dizaine${n > 1 ? 's' : ''}`],
+  [2, 'double', (n) => `${n} + ${n}`],
+  [9, 'split', (n) => `10 × ${n} − ${n}`],
+  [5, 'double', (n) => `la moitié de 10 × ${n}`],
+  [4, 'double', (n) => `le double de 2 × ${n}`],
+  [3, 'split', (n) => `2 × ${n} + ${n}`],
+  [6, 'split', (n) => `5 × ${n} + ${n}`],
+  [8, 'double', (n) => `le double de 4 × ${n}`],
+  [6, 'double', (n) => `le double de 3 × ${n}`],
+  [7, 'split', (n) => `5 × ${n} + 2 × ${n}`],
+  [8, 'split', (n) => `10 × ${n} − 2 × ${n}`],
 ]
 
-/** The classroom way to work a question out, without its result. */
-export function strategy(question: Question) {
+export type Way = { id: Method; text: string }
+
+/** The classroom ways to work a question out, without its result: only those that help, best one first. */
+export function waysFor(question: Question): Way[] {
   const { a, b, galaxy } = question
   const small = Math.min(a, b), big = Math.max(a, b)
+  const sum = asText(question)
   if (galaxy === 'mult') {
-    const [factor, trick] = TRICKS.find(([f]) => f === a || f === b)!
-    return `${asText(question)} = ${trick(factor === a ? b : a)}`
+    const ways = TRICKS
+      .filter(([factor]) => factor === a || factor === b)
+      .map(([factor, id, trick]) => ({ id, text: `${sum} = ${trick(factor === a ? b : a)}` }))
+    // Each finger is worth 6 to 10: those up to the touching pair are tens, the others are multiplied.
+    const fingers: Way[] = isHard(a) && isHard(b)
+      ? [{ id: 'fingers', text: `${sum} = ${a + b - 10} dizaines + ${10 - a} × ${10 - b}` }]
+      : []
+    return [
+      ...ways.filter((way, i) => ways.findIndex((w) => w.id === way.id) === i),
+      ...fingers,
+      { id: 'rows', text: `${small} rangées de ${big}` },
+    ]
   }
-  if (small === big) return `${asText(question)}, c'est le double de ${a}`
-  if (big === 10) return `Une dizaine et encore ${small}`
-  if (small === 1) return `Quel nombre vient juste après ${big} ?`
-  if (small + big === 10) return 'La boîte de dix est-elle pleine ?'
-  if (big - small === 1) return `${asText(question)} = ${small} + ${small} + 1`
-  if (small + big > 10) return `${asText(question)} = ${big} + ${10 - big} + ${small + big - 10}`
-  return `Pars de ${big} et avance de ${small}`
+  const double: Way[] =
+    small === big ? [{ id: 'double', text: `${sum}, c'est le double de ${a}` }]
+    : big - small === 1 && small > 1 ? [{ id: 'double', text: `${sum} = ${small} + ${small} + 1` }]
+    : []
+  const ten: Way = {
+    id: 'ten',
+    text: big === 10 ? `Une dizaine et encore ${small}`
+      : small + big === 10 ? 'La boîte de dix est-elle pleine ?'
+      : small + big > 10 ? `${sum} = ${big} + ${10 - big} + ${small + big - 10}`
+      : 'Compte les cases remplies',
+  }
+  const line: Way = { id: 'line', text: `Pars de ${big} et avance de ${small}` }
+  if (big === 10) return [ten, ...double, line]
+  return small + big < 10 ? [...double, line, ten] : [...double, ten, line]
 }
 export const SPRINT_MS = 10_000
 export const SUPER_CHARGE = 8

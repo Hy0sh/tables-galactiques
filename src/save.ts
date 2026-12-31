@@ -1,8 +1,8 @@
 import { invoke } from '@tauri-apps/api/core'
-import { MIX, TABLES, type Galaxy, type Mistakes, type Question } from './game'
+import { MIX, TABLES, type Galaxy, type Method, type Mistakes, type Question } from './game'
 
 export type Records = Record<number, { stars: number; score: number }>
-export type Profile = { id: string; name: string; avatar: number; ship: number; galaxy: Galaxy; records: Record<Galaxy, Records>; mistakes: Record<Galaxy, Mistakes>; showTable: boolean }
+export type Profile = { id: string; name: string; avatar: number; ship: number; galaxy: Galaxy; records: Record<Galaxy, Records>; mistakes: Record<Galaxy, Mistakes>; showTable: boolean; help: Record<Galaxy, Method | ''> }
 
 // The save file and the draw live in Rust: see src-tauri/src.
 export const loadProfiles = () => invoke<Profile[]>('load_profiles')
@@ -16,7 +16,7 @@ export const raceQuestions = ({ galaxy, records, mistakes }: Profile, table: num
   })
 
 export const newProfile = (name: string, avatar: number, galaxy: Galaxy): Profile =>
-  ({ id: String(Date.now()), name, avatar, galaxy, ship: 0, records: { mult: {}, add: {} }, mistakes: { mult: {}, add: {} }, showTable: false })
+  ({ id: String(Date.now()), name, avatar, galaxy, ship: 0, records: { mult: {}, add: {} }, mistakes: { mult: {}, add: {} }, showTable: false, help: { mult: '', add: '' } })
 
 export const countStars = (records: Records) => Object.values(records).reduce((sum, r) => sum + r.stars, 0)
 export const allStars = ({ records }: Profile) => countStars(records.mult) + countStars(records.add)

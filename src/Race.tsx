@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, HINT_MS, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, strategy, SUPER_CHARGE, SUPER_POINTS, tableOf,
-  turboFor,
-  type Galaxy, type Question, type Result,
+  asText, expected, HINT_MS, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
+  waysFor,
+  type Galaxy, type Method, type Question, type Result, type Way,
 } from './game'
 import { sound, startMusic } from './sound'
 
@@ -21,6 +21,7 @@ type Props = {
   ship: number
   awake: boolean
   showTable: boolean
+  help: Method | ''
   onTurbo: (turbo: number) => void
   onFinish: (result: Result) => void
   onQuit: () => void
@@ -29,10 +30,10 @@ type Props = {
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
 
 // Ten-frames, as used in class: the bigger number first, so the other one visibly fills up the ten.
-// Doubles and near doubles get one frame each, to show the twin numbers.
-function TenFrames({ a, b }: Question) {
+// For doubles, one frame per number shows the twins.
+function TenFrames({ a, b, twins }: Question & { twins: boolean }) {
   const big = Math.max(a, b)
-  const start = Math.abs(a - b) <= 1 ? 10 : big
+  const start = twins ? 10 : big
   const end = start + a + b - big
   return (
     <span className="frames" role="img" aria-label={`${big} points et ${a + b - big} points à compter`}>
@@ -45,13 +46,64 @@ function TenFrames({ a, b }: Question) {
   )
 }
 
-export function Race({ galaxy, table, questions, ship, awake, showTable, onTurbo, onFinish, onQuit }: Props) {
+function Rows({ a, b }: Question) {
+  const [rows, columns] = [Math.min(a, b), Math.max(a, b)]
+  return (
+    <span className="rows" role="img" aria-label={`${rows} rangées de ${columns} points`} style={css({ '--columns': columns })}>
+      {Array.from({ length: a * b }, (_, i) => <i key={i} />)}
+    </span>
+  )
+}
+
+// Two hands face to face, little fingers (6) at the bottom, thumbs (10) at the top.
+function Hands({ a, b }: Question) {
+  const y = (n: number) => (10 - n) * 12 + 7
+  return (
+    <svg className="hands" viewBox="0 0 150 62" role="img" aria-label={`Le doigt ${a} de la main gauche touche le doigt ${b} de la main droite`}>
+      {[a, b].map((touching, side) => (
+        <g key={side}>
+          {[6, 7, 8, 9, 10].map((n) => (
+            <g key={n}>
+              <rect x={side ? 96 : 4} y={y(n) - 5} width="50" height="10" rx="5" className={n <= touching ? 'tens' : 'units'} />
+              <text x={side ? 121 : 29} y={y(n) + 3}>{n}</text>
+            </g>
+          ))}
+        </g>
+      ))}
+      <path className="touch" d={`M57 ${y(a)}L93 ${y(b)}`} />
+    </svg>
+  )
+}
+
+// One hop per unit; the landing number stays hidden, it is the answer.
+function HopLine({ a, b }: Question) {
+  const start = Math.max(a, b), hops = Math.min(a, b)
+  return (
+    <svg className="hops" viewBox={`-12 0 ${hops * 24 + 24} 46`} style={{ width: `${hops * 2 + 2}cqw` }} role="img" aria-label={`${hops} pas à partir de ${start}`}>
+      <path className="axis" d={`M0 26H${hops * 24}`} />
+      {Array.from({ length: hops }, (_, i) => <path key={i} className="hop" d={`M${i * 24} 26q12 -34 24 0`} />)}
+      {Array.from({ length: hops + 1 }, (_, i) => <circle key={i} cx={i * 24} cy="26" r="3.5" />)}
+      <text x="0" y="45">{start}</text>
+      <text x={hops * 24} y="45">?</text>
+    </svg>
+  )
+}
+
+function Drawing({ way, question }: { way: Way; question: Question }) {
+  if (way.id === 'rows') return <Rows {...question} />
+  if (way.id === 'fingers') return <Hands {...question} />
+  if (way.id === 'line') return <HopLine {...question} />
+  return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id === 'double'} /> : null
+}
+
+export function Race({ galaxy, table, questions, ship, awake, showTable, help, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(RACE_MS)
   const [question, setQuestion] = useState(questions[0])
   const [rock, setRock] = useState({ id: 0, lane: 1, golden: false })
   const [typed, setTyped] = useState('')
   const [hint, setHint] = useState(false)
+  const [method, setMethod] = useState(help)
   const [fixing, setFixing] = useState(false)
   const [correct, setCorrect] = useState(0)
   const [streak, setStreak] = useState(0)
@@ -81,6 +133,10 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, onTurbo
   const nose = shipX + 18
   const wokenNow = !awake && advanced >= goals[0]
   const learning = !awake && !wokenNow
+  const clue = started && (hint || fixing)
+  const ways = waysFor(question)
+  const way = ways.find((w) => w.id === method) ?? ways[0]
+  const otherWay = () => setMethod(ways[(ways.indexOf(way) + 1) % ways.length].id)
 
   useEffect(() => onTurbo(turbo * (sprint ? 1.5 : 1)), [turbo, sprint, onTurbo])
 
@@ -215,6 +271,7 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, onTurbo
         return
       }
       if (!flying) return
+      if (e.key === 'ArrowRight' && clue) return otherWay()
       if (e.key === 'Backspace') return setTyped(typed.slice(0, -1))
       // Physical key, not character: AZERTY digits need Shift on the top row.
       const digit = /^(?:Digit|Numpad)(\d)$/.exec(e.code)?.[1]
@@ -298,10 +355,14 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, onTurbo
               : <>{asText(question)} = {answerBox}</>}
           </p>
         )}
-        {started && (hint || fixing) && (
+        {clue && (
           <div className="clue">
-            {galaxy === 'add' && <TenFrames {...question} />}
-            <b>{strategy(question)}</b>
+            <Drawing way={way} question={question} />
+            <b>{way.text}</b>
+            {!fixing && ways.length > 1 && (
+              // Blurred so that Space keeps firing the super shot.
+              <button className="plain" onClick={(e) => { e.currentTarget.blur(); otherWay() }}>Autre méthode →</button>
+            )}
           </div>
         )}
         <p className="note" aria-live="polite">

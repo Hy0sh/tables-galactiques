@@ -35,6 +35,9 @@ pub struct Profile {
     /// Absent from the saves of version 0.1.0.
     #[serde(default, rename = "showTable")]
     show_table: bool,
+    /// Favourite kind of hint, empty when the game chooses.
+    #[serde(default)]
+    help: PerGalaxy<String>,
 }
 
 pub fn load(path: &Path) -> io::Result<Vec<Profile>> {
