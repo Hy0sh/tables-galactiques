@@ -98,7 +98,10 @@ export function Planet({ table, awake, bare }: { table: number; awake: boolean; 
 }
 
 // These first show up mid-race, so they must already be loaded.
-if (SPRITES) for (const name of [...TABLES.map((table) => `awake-${table}`), 'rock', 'rock-gold']) new Image().src = `/sprites/${name}.png`
+if (SPRITES) for (const name of [...TABLES.map((table) => `awake-${table}`), 'rock', 'rock-gold', 'hand-1', 'hand-2', 'hand-3', 'hand-4']) new Image().src = `/sprites/${name}.png`
+
+/** A left hand, palm forward, with 1 to 4 raised fingers. To place in an svg, 67 × 75. */
+export const Hand = ({ raised }: { raised: number }) => <image href={`/sprites/hand-${raised}.png`} x="4" width="67" height="75" />
 
 export const SHIPS = [
   { name: 'Comète', body: '#ff6b57', fin: '#ffd04a', stars: 0 },
