@@ -145,7 +145,9 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
     const due = retries.current.findIndex((r) => r.due <= asked.current)
     const next = due >= 0 ? retries.current.splice(due, 1)[0].question : draw()
     setQuestion(next)
-    setRock({ id: rock.id + 1, lane: (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3, golden: rollGold(next) })
+    // Hints cover the lowest lane, so it stays empty while they may show up.
+    const lane = learning ? 1 - rock.lane : (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3
+    setRock({ id: rock.id + 1, lane, golden: rollGold(next) })
     setTyped('')
   }
 
