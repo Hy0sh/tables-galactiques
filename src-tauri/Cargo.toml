@@ -2,6 +2,7 @@
 name = "tables-galactiques"
 version = "0.1.0"
 description = "Space game to practise multiplication and addition tables"
+license = "GPL-3.0-only"
 publish = false
 edition = "2024"
 rust-version = "1.92"

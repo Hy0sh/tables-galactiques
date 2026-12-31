@@ -58,3 +58,21 @@ Un seul fichier, `profiles.json` :
 - Windows : `%APPDATA%\io.github.hy0sh.tables-galactiques\`
 
 Une sauvegarde illisible est mise de côté dans le même dossier (`profiles-unreadable-….json`), jamais écrasée.
+
+## Vie privée
+
+Le jeu n'envoie aucune donnée : les prénoms et les scores restent sur l'ordinateur. Seul l'installateur Windows peut se connecter à Internet, pour télécharger le composant WebView2 de Microsoft s'il manque.
+
+*This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.*
+
+## Code signing policy
+
+L'installateur Windows n'est pas encore signé : une demande de certificat gratuit auprès de [SignPath Foundation](https://signpath.org) est en préparation.
+
+- Auteur, relecteur et approbateur des signatures : [Hy0sh](https://github.com/Hy0sh).
+- Les installateurs sont construits par GitHub Actions à partir de ce dépôt. Chaque version signée sera approuvée à la main.
+- Désinstallation : « Applications installées » dans les paramètres de Windows, ou la Corbeille sur Mac.
+
+## Licence
+
+[GPL 3.0](LICENSE). Les polices Lilita One et Grandstander sont sous licence SIL Open Font 1.1. Les images ont été générées par IA à partir des textes du dossier `prompts`.
