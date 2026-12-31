@@ -13,6 +13,8 @@ export const RULES: Record<Galaxy, { goals: number[]; approach: number; first: n
   add: { goals: [10, 12, 14], approach: 16, first: 1 },
 }
 export const HINT_MS = 5000
+// The third star is earned without any help.
+export const AIDED_STARS = 2
 export const RACE_MS = Number(new URLSearchParams(globalThis.location?.search ?? '').get('t') ?? 60) * 1000
 
 export const solve = ({ a, b, galaxy }: Question) => (galaxy === 'add' ? a + b : a * b)
@@ -60,6 +62,10 @@ export function waysFor(question: Question): Way[] {
   const { a, b, galaxy } = question
   const small = Math.min(a, b), big = Math.max(a, b)
   const sum = asText(question)
+  if (question.hole)
+    return galaxy === 'mult'
+      ? [{ id: 'rows', text: `Combien de rangées de ${a} pour faire ${a * b} ?`, blocks: [block(b, a)] }]
+      : [{ id: 'line', text: `Pars de ${a} et avance jusqu'à ${a + b}` }]
   if (galaxy === 'mult') {
     const ways = TRICKS
       .filter(([factor]) => factor === a || factor === b)

@@ -26,7 +26,7 @@ export function Pilot({ player, onChange, onBack }: Props) {
       <AvatarPicker avatar={player.avatar} onPick={(avatar) => onChange({ ...player, avatar })} />
       <div className="helps">
         {GROUPS.map(({ galaxy, title, sample }) => (
-          <fieldset key={galaxy}>
+          <fieldset key={galaxy} disabled={!player.aided}>
             <legend>{title}</legend>
             {[{ id: '' as const, name: 'La plus simple' }, ...METHODS[galaxy]].map(({ id, name }) => {
               const way = waysFor(sample).find((w) => w.id === id)
@@ -43,10 +43,16 @@ export function Pilot({ player, onChange, onBack }: Props) {
           </fieldset>
         ))}
       </div>
-      <label className="show-table">
-        <input type="checkbox" checked={player.showTable} onChange={(e) => onChange({ ...player, showTable: e.target.checked })} />
-        Afficher la table pendant la course, jusqu'à la première étoile
-      </label>
+      <div className="options">
+        <label>
+          <input type="checkbox" checked={player.aided} onChange={(e) => onChange({ ...player, aided: e.target.checked })} />
+          Aides pour les 2 premières étoiles
+        </label>
+        <label>
+          <input type="checkbox" disabled={!player.aided} checked={player.aided && player.showTable} onChange={(e) => onChange({ ...player, showTable: e.target.checked })} />
+          Afficher aussi toute la table
+        </label>
+      </div>
       <div className="actions"><button className="go" onClick={onBack}>Retour à la carte</button></div>
     </div>
   )

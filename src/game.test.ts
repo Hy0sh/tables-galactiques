@@ -54,6 +54,14 @@ test('catchy sentences hold the right result, in both orders', () => {
   }
 })
 
+test('hints never write the hidden number', () => {
+  for (const galaxy of ['mult', 'add'] as const)
+    for (const q of tableOf(galaxy, 7)) {
+      const [way] = waysFor({ ...q, hole: true })
+      assert.deepEqual(way.text.match(/\d+/g), ['7', String(solve(q))])
+    }
+})
+
 test('every worked-out hint gives the right result', () => {
   for (const galaxy of ['mult', 'add'] as const)
     for (let t = 2; t <= 10; t++)

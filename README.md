@@ -15,7 +15,7 @@ Jeu spatial pour réviser les tables de multiplication et d'addition. L'enfant p
 
 ## Les aides
 
-Jusqu'à la première étoile d'une table, un indice apparaît après 5 secondes d'hésitation. Il montre une méthode, jamais le résultat. La touche → passe à la méthode suivante.
+Tant que la deuxième étoile d'une table n'est pas gagnée, un indice apparaît après 5 secondes d'hésitation. La troisième étoile se gagne sans aucune aide. Il montre une méthode, jamais le résultat. La touche → passe à la méthode suivante.
 
 | Multiplications | Additions |
 |---|---|
@@ -24,7 +24,7 @@ Jusqu'à la première étoile d'une table, un indice apparaît après 5 secondes
 | Avec les doigts, de 6 à 9 | Plus 10, moins 1 : `7 + 9 = 7 + 10 − 1` |
 | Rangées de points | Avancer sur la ligne |
 
-La page « Mon profil » règle, pour chaque enfant, la méthode préférée, la planète qui le représente et l'affichage de la table complète pendant la course.
+La page « Mon profil » règle, pour chaque enfant, la méthode préférée, la planète qui le représente et l'affichage de la table complète pendant la course. Une case y désactive toutes les aides.
 
 ## Développer
 

@@ -113,7 +113,8 @@ export function App({ saved }: { saved: Profile[] }) {
           <Race
             {...{ galaxy, table, questions }}
             ship={player.ship}
-            awake={Boolean(player.records[galaxy][table]?.stars)}
+            stars={player.records[galaxy][table]?.stars ?? 0}
+            aided={player.aided}
             showTable={player.showTable}
             help={player.help[galaxy]}
             onTurbo={setTurbo}

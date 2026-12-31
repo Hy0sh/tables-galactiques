@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, HINT_MS, memoFor, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
+  AIDED_STARS, asText, expected, HINT_MS, memoFor, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, starsFor, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
   waysFor,
   type Galaxy, type Method, type Question, type Result,
 } from './game'
@@ -20,7 +20,8 @@ type Props = {
   table: number
   questions: Question[]
   ship: number
-  awake: boolean
+  stars: number
+  aided: boolean
   showTable: boolean
   help: Method | ''
   onTurbo: (turbo: number) => void
@@ -30,7 +31,7 @@ type Props = {
 
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
 
-export function Race({ galaxy, table, questions, ship, awake, showTable, help, onTurbo, onFinish, onQuit }: Props) {
+export function Race({ galaxy, table, questions, ship, stars, aided, showTable, help, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
   const [left, setLeft] = useState(RACE_MS)
   const [question, setQuestion] = useState(questions[0])
@@ -65,9 +66,10 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
   const progress = Math.min(advanced / goals[2], 1)
   const shipX = 4 + progress * 10
   const nose = shipX + 18
+  const awake = stars > 0
   const wokenNow = !awake && advanced >= goals[0]
-  const learning = !awake && !wokenNow
-  const clue = started && (hint || fixing)
+  const helping = aided && Math.max(stars, starsFor(advanced, galaxy)) < AIDED_STARS
+  const clue = started && helping && (hint || fixing)
   const ways = waysFor(question)
   const way = ways.find((w) => w.id === method) ?? ways[0]
   const otherWay = () => setMethod(ways[(ways.indexOf(way) + 1) % ways.length].id)
@@ -104,10 +106,10 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
 
   useEffect(() => {
     setHint(false)
-    if (!flying || !learning) return
+    if (!flying || !helping) return
     const id = setTimeout(() => setHint(true), HINT_MS)
     return () => clearTimeout(id)
-  }, [question, flying, learning])
+  }, [question, flying, helping])
 
   useEffect(() => {
     if (left === 0) onFinish({ correct, score, missed, solved })
@@ -146,7 +148,7 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
     const next = due >= 0 ? retries.current.splice(due, 1)[0].question : draw()
     setQuestion(next)
     // Hints cover the lowest lane, so it stays empty while they may show up.
-    const lane = learning ? 1 - rock.lane : (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3
+    const lane = helping ? 1 - rock.lane : (rock.lane + 1 + Math.floor(Math.random() * 2)) % 3
     setRock({ id: rock.id + 1, lane, golden: rollGold(next) })
     setTyped('')
   }
@@ -312,7 +314,7 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
         </p>
       </div>
 
-      {showTable && learning && table !== MIX && (
+      {showTable && helping && table !== MIX && (
         <ul className="crib" aria-label="Table complète">
           {tableOf(galaxy, table).map((q) => <li key={q.b}>{asText(q)} = <b>{solve(q)}</b></li>)}
         </ul>

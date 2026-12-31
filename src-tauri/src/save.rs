@@ -35,9 +35,15 @@ pub struct Profile {
     /// Absent from the saves of version 0.1.0.
     #[serde(default, rename = "showTable")]
     show_table: bool,
+    #[serde(default = "aided_by_default")]
+    aided: bool,
     /// Favourite kind of hint, empty when the game chooses.
     #[serde(default)]
     help: PerGalaxy<String>,
+}
+
+fn aided_by_default() -> bool {
+    true
 }
 
 pub fn load(path: &Path) -> io::Result<Vec<Profile>> {
@@ -97,6 +103,7 @@ mod tests {
                 .unwrap()
                 .contains("\"showTable\": false")
         );
+        assert!(profiles[0].aided);
         fs::remove_dir_all(dir).unwrap();
     }
 
