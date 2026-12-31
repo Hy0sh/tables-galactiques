@@ -67,7 +67,7 @@ Le jeu n'envoie aucune donnée : les prénoms et les scores restent sur l'ordina
 
 ## Code signing policy
 
-L'installateur Windows n'est pas encore signé : une demande de certificat gratuit auprès de [SignPath Foundation](https://signpath.org) est en préparation.
+L'installateur Windows n'est pas encore signé : une demande de certificat gratuit auprès de [SignPath Foundation](https://signpath.org) est en cours.
 
 - Auteur, relecteur et approbateur des signatures : [Hy0sh](https://github.com/Hy0sh).
 - Les installateurs sont construits par GitHub Actions à partir de ce dépôt. Chaque version signée sera approuvée à la main.
