@@ -29,10 +29,10 @@ export function reached(solved: Question[], galaxy: Galaxy, table: number) {
 }
 export const starsFor = (count: number, galaxy: Galaxy) => RULES[galaxy].goals.filter((goal) => count >= goal).length
 
-export type Method = 'split' | 'double' | 'fingers' | 'rows' | 'ten' | 'line'
+export type Method = 'split' | 'double' | 'fingers' | 'rows' | 'ten' | 'jump' | 'line'
 export const METHODS: Record<Galaxy, { id: Method; name: string }[]> = {
   mult: [{ id: 'split', name: 'Décomposer' }, { id: 'double', name: 'Doubles et moitiés' }, { id: 'fingers', name: 'Avec les doigts' }, { id: 'rows', name: 'Rangées de points' }],
-  add: [{ id: 'double', name: 'Doubles' }, { id: 'ten', name: 'Boîte de dix' }, { id: 'line', name: 'Avancer sur la ligne' }],
+  add: [{ id: 'double', name: 'Doubles' }, { id: 'ten', name: 'Boîte de dix' }, { id: 'jump', name: 'Plus 10, moins 1' }, { id: 'line', name: 'Avancer sur la ligne' }],
 }
 
 // Easiest first: 7 × 9 is worked out from 9, not from 7.
@@ -61,8 +61,11 @@ export function waysFor(question: Question): Way[] {
     const ways = TRICKS
       .filter(([factor]) => factor === a || factor === b)
       .map(([factor, id, trick]) => ({ id, text: `${sum} = ${trick(factor === a ? b : a)}` }))
-    // Each finger is worth 6 to 10: those up to the touching pair are tens, the others are multiplied.
-    const fingers: Way[] = isHard(a) && isHard(b)
+    // Times 9: fold one finger out of ten, tens on its left and units on its right.
+    // Otherwise each finger is worth 6 to 10: those up to the touching pair are tens, the others are multiplied.
+    const fingers: Way[] = big === 9 || small === 9
+      ? [{ id: 'fingers', text: `Baisse le doigt ${a === 9 ? b : a} : dizaines à gauche, unités à droite` }]
+      : isHard(a) && isHard(b)
       ? [{ id: 'fingers', text: `${sum} = ${a + b - 10} dizaines + ${10 - a} × ${10 - b}` }]
       : []
     return [
@@ -82,10 +85,38 @@ export function waysFor(question: Question): Way[] {
       : small + big > 10 ? `${sum} = ${big} + ${10 - big} + ${small + big - 10}`
       : 'Compte les cases remplies',
   }
+  const jump: Way[] = big === 9 && small > 1 ? [{ id: 'jump', text: `${sum} = ${small} + 10 − 1` }] : []
   const line: Way = { id: 'line', text: `Pars de ${big} et avance de ${small}` }
   if (big === 10) return [ten, ...double, line]
-  return small + big < 10 ? [...double, line, ten] : [...double, ten, line]
+  return small + big < 10 ? [...double, line, ten] : [...double, ten, ...jump, line]
 }
+const MEMOS: Record<string, string> = {
+  '3-4': '1, 2, 3, 4 : 12 = 3 × 4',
+  '4-6': 'Six fois quatre, vingt-quatre',
+  '5-5': 'Cinq fois cinq, vingt-cinq',
+  '5-7': 'Sept fois cinq, trente-cinq',
+  '5-9': 'Neuf fois cinq, quarante-cinq',
+  '6-6': 'Six fois six, trente-six',
+  '6-8': 'Six fois huit, quarante-huit',
+  '7-8': '5, 6, 7, 8 : 56 = 7 × 8',
+}
+const DOUBLES: Record<number, string> = {
+  2: '2 + 2 : les 4 roues d\'une voiture',
+  3: '3 + 3 : les 6 pattes d\'une fourmi',
+  4: '4 + 4 : les 8 pattes d\'une araignée',
+  5: '5 + 5 : les 10 doigts des deux mains',
+  6: '6 + 6 : une boîte de 12 œufs',
+  7: '7 + 7 : deux semaines, 14 jours',
+  8: '8 + 8 : deux pieuvres, 16 bras',
+  10: '10 + 10 : 20 doigts, mains et pieds',
+}
+/** A catchy sentence, only where a good one exists. It holds the result: for corrections, not for hints. */
+export function memoFor({ a, b, galaxy }: Question): string | undefined {
+  if (galaxy === 'mult') return MEMOS[`${Math.min(a, b)}-${Math.max(a, b)}`]
+  if (a === b) return DOUBLES[a]
+  return a + b === 10 ? `${a} et ${b} sont amis : ensemble, ils font 10` : undefined
+}
+
 export const SPRINT_MS = 10_000
 export const SUPER_CHARGE = 8
 export const SUPER_POINTS = 100

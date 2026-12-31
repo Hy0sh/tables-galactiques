@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { asText, expected, learn, MIX, reached, solve, starsFor, tableOf, turboFor, waysFor, type Question } from './game.ts'
+import { asText, expected, learn, memoFor, MIX, reached, solve, starsFor, tableOf, turboFor, waysFor, type Question } from './game.ts'
 
 const mult = (a: number, b: number, hole = false): Question => ({ a, b, galaxy: 'mult', hole })
 const result = (missed: Question[], solved: Question[]) => ({ correct: solved.length, score: 0, missed, solved })
@@ -33,11 +33,24 @@ test('a planet wakes only once its whole table is done', () => {
 test('hints follow the classroom strategies, best one first', () => {
   const add = (a: number, b: number) => waysFor({ a, b, galaxy: 'add' }).map((w) => w.text)
   const times = (a: number, b: number) => waysFor(mult(a, b)).map((w) => w.text)
-  assert.deepEqual(times(9, 5), ['9 × 5 = 10 × 5 − 5', '9 × 5 = la moitié de 10 × 9', '5 rangées de 9'])
+  assert.deepEqual(times(9, 5), ['9 × 5 = 10 × 5 − 5', '9 × 5 = la moitié de 10 × 9', 'Baisse le doigt 5 : dizaines à gauche, unités à droite', '5 rangées de 9'])
   assert.deepEqual(times(7, 6), ['7 × 6 = 5 × 7 + 7', '7 × 6 = le double de 3 × 7', '7 × 6 = 3 dizaines + 3 × 4', '6 rangées de 7'])
-  assert.deepEqual(add(8, 9), ['8 + 9 = 8 + 8 + 1', '8 + 9 = 9 + 1 + 7', 'Pars de 9 et avance de 8'])
+  assert.deepEqual(add(8, 9), ['8 + 9 = 8 + 8 + 1', '8 + 9 = 9 + 1 + 7', '8 + 9 = 8 + 10 − 1', 'Pars de 9 et avance de 8'])
   assert.deepEqual(add(8, 5), ['8 + 5 = 8 + 2 + 3', 'Pars de 8 et avance de 5'])
   assert.deepEqual(add(3, 5), ['Pars de 5 et avance de 3', 'Compte les cases remplies'])
+})
+
+test('catchy sentences hold the right result, in both orders', () => {
+  assert.equal(memoFor(mult(8, 7)), '5, 6, 7, 8 : 56 = 7 × 8')
+  assert.equal(memoFor(mult(7, 8)), memoFor(mult(8, 7)))
+  assert.equal(memoFor(mult(7, 7)), undefined)
+  const add = (a: number, b: number) => memoFor({ a, b, galaxy: 'add' })
+  assert.equal(add(7, 8), undefined)
+  assert.equal(add(7, 3), '7 et 3 sont amis : ensemble, ils font 10')
+  for (let n = 2; n <= 10; n++) {
+    const memo = add(n, n)
+    if (memo) assert.match(memo.split(' : ')[1], new RegExp(`\\b${2 * n}\\b`))
+  }
 })
 
 test('every worked-out hint gives the right result', () => {

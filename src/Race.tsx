@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
-  asText, expected, HINT_MS, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
+  asText, expected, HINT_MS, memoFor, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
   waysFor,
   type Galaxy, type Method, type Question, type Result, type Way,
 } from './game'
@@ -30,7 +30,7 @@ type Props = {
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
 
 // Ten-frames, as used in class: the bigger number first, so the other one visibly fills up the ten.
-// For doubles, one frame per number shows the twins.
+// Otherwise one frame per number, to show the twins of a double or the one missing from 9.
 function TenFrames({ a, b, twins }: Question & { twins: boolean }) {
   const big = Math.max(a, b)
   const start = twins ? 10 : big
@@ -75,6 +75,24 @@ function Hands({ a, b }: Question) {
   )
 }
 
+// Ten fingers side by side, thumbs in the middle; the folded one splits tens from units.
+function NineHands({ folded }: { folded: number }) {
+  return (
+    <svg className="hands" viewBox="0 0 150 62" role="img" aria-label={`Dix doigts, le doigt ${folded} est baissé`}>
+      {[34, 42, 44, 40, 28, 28, 40, 44, 42, 34].map((height, i) => {
+        const x = 4 + i * 13 + (i > 4 ? 14 : 0)
+        const tall = i + 1 === folded ? 9 : height
+        return (
+          <g key={i}>
+            <rect x={x} y={48 - tall} width="10" height={tall} rx="4.5" className={i + 1 < folded ? 'tens' : i + 1 > folded ? 'units' : 'folded'} />
+            <text x={x + 5} y="59">{i + 1}</text>
+          </g>
+        )
+      })}
+    </svg>
+  )
+}
+
 // One hop per unit; the landing number stays hidden, it is the answer.
 function HopLine({ a, b }: Question) {
   const start = Math.max(a, b), hops = Math.min(a, b)
@@ -91,9 +109,12 @@ function HopLine({ a, b }: Question) {
 
 function Drawing({ way, question }: { way: Way; question: Question }) {
   if (way.id === 'rows') return <Rows {...question} />
-  if (way.id === 'fingers') return <Hands {...question} />
+  if (way.id === 'fingers') {
+    const { a, b } = question
+    return a === 9 || b === 9 ? <NineHands folded={a === 9 ? b : a} /> : <Hands {...question} />
+  }
   if (way.id === 'line') return <HopLine {...question} />
-  return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id === 'double'} /> : null
+  return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id !== 'ten'} /> : null
 }
 
 export function Race({ galaxy, table, questions, ship, awake, showTable, help, onTurbo, onFinish, onQuit }: Props) {
@@ -367,7 +388,7 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
         )}
         <p className="note" aria-live="polite">
           {fixing
-            ? `Presque ! Retiens bien : ${asText(question)} = ${solve(question)}`
+            ? `Presque ! ${memoFor(question) ?? `Retiens bien : ${asText(question)} = ${solve(question)}`}`
             : !started ? 'Prépare tes doigts sur les chiffres'
             : rock.golden ? 'Astéroïde doré : points doublés !'
             : hint ? 'Sers-toi de l\'indice au-dessus'
