@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Drawing, Rows } from './Drawing'
 import { METHODS, waysFor, type Galaxy, type Method } from './game'
 import { AvatarPicker } from './Profiles'
 import type { Profile } from './save'
@@ -27,12 +28,20 @@ export function Pilot({ player, onChange, onBack }: Props) {
         {GROUPS.map(({ galaxy, title, sample }) => (
           <fieldset key={galaxy}>
             <legend>{title}</legend>
-            {[{ id: '' as const, name: 'La plus simple' }, ...METHODS[galaxy]].map(({ id, name }) => (
-              <label key={id}>
-                <input type="radio" name={galaxy} checked={player.help[galaxy] === id} onChange={() => choose(galaxy, id)} />
-                <span><b>{name}</b><br />{id ? waysFor(sample).find((w) => w.id === id)?.text : 'Le jeu choisit selon l\'opération'}</span>
-              </label>
-            ))}
+            {[{ id: '' as const, name: 'La plus simple' }, ...METHODS[galaxy]].map(({ id, name }) => {
+              const way = waysFor(sample).find((w) => w.id === id)
+              return (
+                <label key={id}>
+                  <input type="radio" name={galaxy} checked={player.help[galaxy] === id} onChange={() => choose(galaxy, id)} />
+                  <span><b>{name}</b><br />{way ? way.text : 'Le jeu choisit selon l\'opération'}</span>
+                  <span className="drawing">
+                    {galaxy === 'mult' && (id === 'split' || id === 'double')
+                      ? <Rows {...sample} cut={id === 'split' ? 5 : 3} />
+                      : way && <Drawing way={way} question={sample} />}
+                  </span>
+                </label>
+              )
+            })}
           </fieldset>
         ))}
       </div>

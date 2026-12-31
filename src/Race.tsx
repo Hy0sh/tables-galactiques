@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Hand, Planet, Rock, Ship, Star, WORLDS } from './art'
+import { Planet, Rock, Ship, Star, WORLDS } from './art'
 import {
   asText, expected, HINT_MS, memoFor, MIX, RACE_MS, reached, rollGold, RULES, SPRINT_MS, solve, SUPER_CHARGE, SUPER_POINTS, tableOf, turboFor,
   waysFor,
-  type Galaxy, type Method, type Question, type Result, type Way,
+  type Galaxy, type Method, type Question, type Result,
 } from './game'
+import { Drawing } from './Drawing'
 import { sound, startMusic } from './sound'
 
 const RETRY_AFTER = 3
@@ -28,64 +29,6 @@ type Props = {
 }
 
 const css = (vars: Record<string, string | number>) => vars as CSSProperties
-
-// Ten-frames, as used in class: the bigger number first, so the other one visibly fills up the ten.
-// Otherwise one frame per number, to show the twins of a double or the one missing from 9.
-function TenFrames({ a, b, twins }: Question & { twins: boolean }) {
-  const big = Math.max(a, b)
-  const start = twins ? 10 : big
-  const end = start + a + b - big
-  return (
-    <span className="frames" role="img" aria-label={`${big} points et ${a + b - big} points à compter`}>
-      {Array.from({ length: Math.ceil(end / 10) }, (_, frame) => (
-        <span key={frame}>
-          {Array.from({ length: 10 }, (_, i) => frame * 10 + i).map((n) => <i key={n} className={n < big ? 'one' : n >= start && n < end ? 'two' : ''} />)}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function Rows({ a, b }: Question) {
-  const [rows, columns] = [Math.min(a, b), Math.max(a, b)]
-  return (
-    <span className="rows" role="img" aria-label={`${rows} rangées de ${columns} points`} style={css({ '--columns': columns })}>
-      {Array.from({ length: a * b }, (_, i) => <i key={i} />)}
-    </span>
-  )
-}
-
-// A closed fist is 5, then raise a finger for each number above: raised fingers are tens, folded ones are multiplied.
-function Hands({ a, b }: Question) {
-  return (
-    <svg className="hands" viewBox="0 0 170 90" role="img" aria-label={`Main gauche : ${a - 5} doigts levés, ${10 - a} baissés. Main droite : ${b - 5} levés, ${10 - b} baissés.`}>
-      <Hand raised={a - 5} />
-      <g transform="translate(170 0) scale(-1 1)"><Hand raised={b - 5} /></g>
-      {[a, b].map((n, side) => <text key={side} x={side ? 129 : 41} y="88">{n} : {n - 5} levé{n > 6 ? 's' : ''}</text>)}
-    </svg>
-  )
-}
-
-// One hop per unit; the landing number stays hidden, it is the answer.
-function HopLine({ a, b }: Question) {
-  const start = Math.max(a, b), hops = Math.min(a, b)
-  return (
-    <svg className="hops" viewBox={`-12 0 ${hops * 24 + 24} 46`} style={{ width: `${hops * 2 + 2}cqw` }} role="img" aria-label={`${hops} pas à partir de ${start}`}>
-      <path className="axis" d={`M0 26H${hops * 24}`} />
-      {Array.from({ length: hops }, (_, i) => <path key={i} className="hop" d={`M${i * 24} 26q12 -34 24 0`} />)}
-      {Array.from({ length: hops + 1 }, (_, i) => <circle key={i} cx={i * 24} cy="26" r="3.5" />)}
-      <text x="0" y="45">{start}</text>
-      <text x={hops * 24} y="45">?</text>
-    </svg>
-  )
-}
-
-function Drawing({ way, question }: { way: Way; question: Question }) {
-  if (way.id === 'rows') return <Rows {...question} />
-  if (way.id === 'fingers') return <Hands {...question} />
-  if (way.id === 'line') return <HopLine {...question} />
-  return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id !== 'ten'} /> : null
-}
 
 export function Race({ galaxy, table, questions, ship, awake, showTable, help, onTurbo, onFinish, onQuit }: Props) {
   const [count, setCount] = useState(3)
@@ -348,7 +291,7 @@ export function Race({ galaxy, table, questions, ship, awake, showTable, help, o
         )}
         {clue && (
           <div className="clue">
-            <Drawing way={way} question={question} />
+            <span className="drawing"><Drawing way={way} question={question} /></span>
             <b>{way.text}</b>
             {!fixing && ways.length > 1 && (
               // Blurred so that Space keeps firing the super shot.
