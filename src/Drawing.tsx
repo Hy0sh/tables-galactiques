@@ -2,18 +2,20 @@ import type { CSSProperties } from 'react'
 import { Hand } from './art'
 import type { Question, Way } from './game'
 
-// Ten-frames, as used in class: the bigger number first, so the other one visibly fills up the ten.
-// Otherwise one frame per number, to show the twins of a double or the one missing from 9.
-function TenFrames({ a, b, twins }: Question & { twins: boolean }) {
-  const big = Math.max(a, b)
-  const start = twins ? 10 : big
-  const end = start + a + b - big
+const dots = (count: number, kind: string): string[] => Array(count).fill(kind)
+
+// Ten-frames, as used in class. Each method lays the dots out the way its text reads.
+function TenFrames({ a, b, id }: Question & { id: Way['id'] }) {
+  const small = Math.min(a, b), big = Math.max(a, b)
+  const row = [...dots(big, 'one'), ...dots(small, 'two')]
+  const frames =
+    id === 'double' ? [dots(small, 'one'), [...dots(small, 'two'), ...dots(big - small, 'extra')]]
+    : id === 'jump' ? [dots(small, 'one'), [...dots(9, 'two'), 'gone']]
+    : [row.slice(0, 10), row.slice(10)].filter((frame) => frame.length)
   return (
-    <span className="frames" role="img" aria-label={`${big} points et ${a + b - big} points à compter`}>
-      {Array.from({ length: Math.ceil(end / 10) }, (_, frame) => (
-        <span key={frame}>
-          {Array.from({ length: 10 }, (_, i) => frame * 10 + i).map((n) => <i key={n} className={n < big ? 'one' : n >= start && n < end ? 'two' : ''} />)}
-        </span>
+    <span className="frames" role="img" aria-label={`${big} points et ${small} points à compter`}>
+      {frames.map((frame, i) => (
+        <span key={i}>{Array.from({ length: 10 }, (_, n) => <i key={n} className={frame[n]} />)}</span>
       ))}
     </span>
   )
@@ -58,5 +60,5 @@ export function Drawing({ way, question }: { way: Way; question: Question }) {
   if (way.id === 'rows') return <Rows {...question} />
   if (way.id === 'fingers') return <Hands {...question} />
   if (way.id === 'line') return <HopLine {...question} />
-  return question.galaxy === 'add' ? <TenFrames {...question} twins={way.id !== 'ten'} /> : null
+  return question.galaxy === 'add' ? <TenFrames {...question} id={way.id} /> : null
 }

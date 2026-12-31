@@ -188,6 +188,11 @@ svg { display: block; width: 100%; overflow: visible; }
 .frames i { height: 1.5em; border: .2em dashed rgb(8 32 47 / .35); border-radius: 50%; }
 .frames .one { background: var(--coral); border: .2em solid var(--ink); }
 .frames .two { background: #57b8ff; border: .2em solid var(--ink); }
+.frames .extra { background: var(--sun); border: .2em solid var(--ink); }
+.frames .gone {
+  background: linear-gradient(45deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--ink) 42% 58%, transparent 58%), #cfe9fa;
+  border: .2em solid var(--ink);
+}
 .rows { display: grid; grid-template-columns: repeat(var(--columns), .8em); gap: .25em; }
 .rows .two { background: #57b8ff; }
 .rows i { height: .8em; background: var(--coral); border: .15em solid var(--ink); border-radius: 50%; }
