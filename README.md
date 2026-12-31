@@ -20,6 +20,10 @@ Tests : `pnpm test` et `cargo test` dans `src-tauri`.
 
 Changer `version` dans `package.json`, `src-tauri/Cargo.toml` et `src-tauri/tauri.conf.json`, puis pousser un tag `v…` du même numéro. GitHub publie l'installateur Windows et l'application Mac dans les Releases.
 
+## Plus tard
+
+- Révision des conjugaisons.
+
 ## Sauvegarde
 
 Un seul fichier, `profiles.json` :
