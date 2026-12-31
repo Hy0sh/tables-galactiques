@@ -56,7 +56,7 @@ function Rows({ a, b }: Question) {
 }
 
 // Index to little finger, palms towards the player.
-const FINGERS = [{ x: 15, top: 9 }, { x: 24.5, top: 4 }, { x: 34, top: 8 }, { x: 43.5, top: 16 }]
+const FINGERS = [{ x: 12, top: 11 }, { x: 23, top: 6 }, { x: 34, top: 9 }, { x: 45, top: 16 }]
 
 function Hand({ raised }: { raised: number }) {
   // Counting up from the closed fist: thumb first, but four is shown without the thumb.
@@ -64,18 +64,19 @@ function Hand({ raised }: { raised: number }) {
   const isUp = (i: number) => !thumb || i < raised - 1
   const skin = (
     <>
-      <rect x="14" y="34" width="38.5" height="30" rx="10" />
-      {thumb && <rect x="8" y="26" width="9" height="32" rx="4.5" transform="rotate(-32 14 56)" />}
-      {FINGERS.map(({ x, top }, i) => isUp(i) && <rect key={x} x={x} y={top} width="8" height={46 - top} rx="4" />)}
+      <rect x="12" y="32" width="42.5" height="35" rx="14" />
+      {thumb && <rect x="8" y="31" width="11" height="28" rx="5.5" transform="rotate(-38 14 56)" />}
+      {FINGERS.map(({ x, top }, i) => isUp(i) && <rect key={x} x={x} y={top} width="9.5" height={48 - top} rx="4.75" />)}
     </>
   )
   return (
     <>
+      <rect className="cuff" x="16" y="62" width="34.5" height="11" rx="4" />
       <g className="outline">{skin}</g>
       <g className="skin">{skin}</g>
       <g className="folded">
-        {FINGERS.map(({ x }, i) => !isUp(i) && <rect key={x} x={x} y="31" width="8" height="17" rx="4" />)}
-        {!thumb && <rect x="13" y="51" width="22" height="8.5" rx="4.25" />}
+        {FINGERS.map(({ x }, i) => !isUp(i) && <rect key={x} x={x} y="29" width="9.5" height="14" rx="4.75" />)}
+        {!thumb && <rect x="14" y="47" width="21" height="10" rx="5" />}
       </g>
     </>
   )
@@ -84,10 +85,10 @@ function Hand({ raised }: { raised: number }) {
 // A closed fist is 5, then raise a finger for each number above: raised fingers are tens, folded ones are multiplied.
 function Hands({ a, b }: Question) {
   return (
-    <svg className="hands" viewBox="0 0 170 82" role="img" aria-label={`Main gauche : ${a - 5} doigts levés, ${10 - a} baissés. Main droite : ${b - 5} levés, ${10 - b} baissés.`}>
+    <svg className="hands" viewBox="0 0 170 90" role="img" aria-label={`Main gauche : ${a - 5} doigts levés, ${10 - a} baissés. Main droite : ${b - 5} levés, ${10 - b} baissés.`}>
       <g transform="translate(10 2)"><Hand raised={a - 5} /></g>
       <g transform="translate(160 2) scale(-1 1)"><Hand raised={b - 5} /></g>
-      {[a, b].map((n, side) => <text key={side} x={side ? 127 : 43} y="79">{n} : {n - 5} levé{n > 6 ? 's' : ''}</text>)}
+      {[a, b].map((n, side) => <text key={side} x={side ? 127 : 43} y="88">{n} : {n - 5} levé{n > 6 ? 's' : ''}</text>)}
     </svg>
   )
 }

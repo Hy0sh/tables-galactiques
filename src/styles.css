@@ -190,9 +190,10 @@ svg { display: block; width: 100%; overflow: visible; }
 .hops .hop { fill: none; stroke: #2487cf; stroke-width: 3; }
 .hands { width: 18cqw; margin: -.2cqw 0; font: 700 11px 'Grandstander Variable', sans-serif; text-anchor: middle; }
 .hands text { fill: var(--ink); }
-.hands .outline { fill: var(--ink); stroke: var(--ink); stroke-width: 4; }
-.hands .skin { fill: var(--sun); }
-.hands .folded { fill: var(--coral); stroke: var(--ink); stroke-width: 2; }
+.hands .outline { fill: var(--ink); stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; }
+.hands .skin { fill: #fff; }
+.hands .folded { fill: #a9dcf5; stroke: var(--ink); stroke-width: 1.6; }
+.hands .cuff { fill: var(--sun); stroke: var(--ink); stroke-width: 2; }
 .crib { position: absolute; left: 2cqw; bottom: 5.4cqw; padding: .7cqw 1.1cqw; list-style: none; font-size: 1.3cqw; font-weight: 600; line-height: 1.25; color: var(--ink); background: var(--cream); border: .35cqw solid var(--ink); border-radius: 1.2cqw; }
 .note { margin-top: .8cqw; font-size: 1.7cqw; font-weight: 600; }
 
